@@ -1,0 +1,32 @@
+import numpy as np
+
+def simulate_vasicek(r0: float, a: float, b: float, vol: float, T: float, n_steps: int, n_paths: int, seed: int) -> np.ndarray:
+    """
+    Simulate short rate paths under the Vasicek model with an Euler scheme.
+
+    The short rate follows dr = a(b - r)dt + vol dW, discretised as
+    r[k+1] = r[k] + a(b - r[k])dt + vol * sqrt(dt) * Z, with Z ~ N(0, 1).
+
+    Args:
+        r0: Initial short rate (in decimal, 0.03 = 3%).
+        a: Mean reversion speed (per year).
+        b: Long-term mean of the short rate (in decimal).
+        vol: Volatility of the short rate (in decimal, per sqrt(year)).
+        T: Simulation horizon (in years).
+        n_steps: Number of time steps.
+        n_paths: Number of simulated paths.
+        seed: Seed of the random number generator, for reproducibility.
+
+    Returns:
+        Array of shape (n_paths, n_steps + 1): one row per path, one column
+        per date, the first column being r0.
+    """
+
+    r = np.zeros((n_paths, n_steps + 1))
+    r[:, 0] = r0
+    delta_t = T / n_steps
+    rng = np.random.default_rng(seed)
+    for k in range(1, n_steps + 1):
+        z = rng.standard_normal(n_paths)
+        r[:, k] = r[:, k-1] + a * (b - r[:, k-1]) * delta_t + vol * np.sqrt(delta_t) * z
+    return r
