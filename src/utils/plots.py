@@ -3,7 +3,8 @@ import numpy as np
 
 from matplotlib.ticker import PercentFormatter
 
-def plots(r: np.ndarray, T: float, b: float, n_plot: int, ax: plt.Axes, title: str) -> None:
+
+def plot_path(r: np.ndarray, T: float, b: float, n_plot: int, ax: plt.Axes, title: str) -> None:
     """
     Plot simulated short rate paths on a given axis.
 

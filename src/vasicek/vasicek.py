@@ -1,5 +1,6 @@
 import numpy as np
 
+
 def simulate_vasicek(r0: float, a: float, b: float, vol: float, T: float, n_steps: int, n_paths: int, seed: int) -> np.ndarray:
     """
     Simulate short rate paths under the Vasicek model with an Euler scheme.
@@ -30,3 +31,27 @@ def simulate_vasicek(r0: float, a: float, b: float, vol: float, T: float, n_step
         z = rng.standard_normal(n_paths)
         r[:, k] = r[:, k-1] + a * (b - r[:, k-1]) * delta_t + vol * np.sqrt(delta_t) * z
     return r
+
+
+def vasicek_moments(r0: float, a: float, b: float, vol: float, t: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Closed-form mean and variance of the Vasicek short rate.
+
+    For dr = a(b - r)dt + vol dW started at r0, r(t) is normal with
+    E[r(t)] = b + (r0 - b) exp(-a t) and
+    Var[r(t)] = vol^2 / (2a) * (1 - exp(-2a t)).
+
+    Args:
+        r0: Initial short rate (in decimal, 0.03 = 3%).
+        a: Mean reversion speed (per year).
+        b: Long-term mean of the short rate (in decimal).
+        vol: Volatility of the short rate (in decimal, per sqrt(year)).
+        t: Dates (in years), scalar or array.
+
+    Returns:
+        Tuple (mean, variance), each of the same shape as t.
+    """
+
+    mean = b + (r0 - b) * np.exp(-a * t)
+    var = vol ** 2 / (2 * a) * (1 - np.exp(-2 * a * t))
+    return mean, var

@@ -1,3 +1,8 @@
+from pathlib import Path
+
+
+# ---------- Vasicek ---------- #
+
 # Vasicek base parameters
 
 R0 = 0.03                           # Initial short rate
@@ -12,3 +17,7 @@ SEED = 999                          # Random seed
 N_PLOTS = 10                        # N displayed paths
 A_VALUES = [0.1, 0.5, 2]            # Mean reversion speed values
 VOL_VALUES = [0.01, 0.015, 0.02]    # Volatility values
+
+# Output folder for figures
+
+RESULTS_DIR = Path(__file__).parent / "results" / "vasicek"
