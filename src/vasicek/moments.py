@@ -46,5 +46,5 @@ def plot_moments_check(n_se: float = 2) -> None:
     fig.suptitle(f"Vasicek short rate: empirical vs closed-form moments "
                  f"(r0 = {R0:.1%}, b = {B:.1%}, a = {A}, σ = {VOL:.1%}, {N_PATHS} paths, Δt = {T / N_STEPS})")
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    fig.savefig(RESULTS_DIR / f"moments_check.png", dpi=150, bbox_inches="tight")
+    fig.savefig(RESULTS_DIR / "moments_check.png", dpi=150, bbox_inches="tight")
     plt.show()

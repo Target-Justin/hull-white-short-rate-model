@@ -21,3 +21,8 @@ VOL_VALUES = [0.01, 0.015, 0.02]    # Volatility values
 # Output folder for figures
 
 RESULTS_DIR = Path(__file__).parent / "results" / "vasicek"
+
+# Zero-coupon curve
+
+T_ZC = 30                           # Longest maturity of the curve (years)
+N_STEPS_ZC = 1500                   # N time steps (50 per year)
