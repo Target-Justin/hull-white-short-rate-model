@@ -10,7 +10,15 @@ It is the third step of a fixed income project:
 2. **Nelson-Siegel-Svensson calibration** of these curves ([nelson-siegel-svensson-oat-calibration](https://github.com/Target-Justin/nelson-siegel-svensson-oat-calibration)).
 3. **Hull-White** fitted to the calibrated NSS curve (this repository).
 
-The next step is the maximum likelihood estimation of a and σ on a history of curves, following Kladívko and Rusý (2023).
+## Status
+
+This repository is in progress: the Hull-White model is fitted to a market curve and validated, and the estimation of its parameters is the next step.
+
+- [x] Vasicek: simulation, sensitivity to a and σ, moments and zero-coupon prices against closed forms
+- [x] Hull-White: θ(t) from an NSS curve, Monte Carlo fit of the initial curve for several a and σ, noise vs discretisation bias over 50 seeds
+- [x] Unit tests (pytest)
+- [ ] Public ECB Svensson curves as the default data, so that the repository runs without Bloomberg data
+- [ ] Maximum likelihood estimation of a and σ (and of the market price of risk λ) on a history of curves, following Kladívko and Rusý (2023), with confidence intervals and residual diagnostics
 
 ## Contents
 
