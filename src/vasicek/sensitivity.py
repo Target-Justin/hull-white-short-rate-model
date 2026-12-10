@@ -1,6 +1,6 @@
 import matplotlib.pyplot as plt
 
-from config import R0, B, A, VOL, T, N_STEPS, N_PATHS, SEED, N_PLOTS, RESULTS_DIR
+from config import V_R0, V_B, V_A, V_VOL, V_T, V_N_STEPS, V_N_PATHS, V_SEED, V_N_PLOTS, V_RESULTS_DIR
 from src.utils.plots import plot_path
 from src.vasicek.vasicek import simulate_vasicek
 
@@ -27,8 +27,8 @@ def plot_parameter_sensitivity(param_name: str, param_values: list) -> None:
         param_values: Values taken by the varying parameter.
     """
 
-    general_params = {"r0": R0, "b": B, "a": A, "vol": VOL,
-              "T": T, "n_steps": N_STEPS, "n_paths": N_PATHS, "seed": SEED}
+    general_params = {"r0": V_R0, "b": V_B, "a": V_A, "vol": V_VOL,
+              "T": V_T, "n_steps": V_N_STEPS, "n_paths": V_N_PATHS, "seed": V_SEED}
 
     fig, axes = plt.subplots(1, len(param_values), figsize=(15, 4.5), sharey=True, constrained_layout=True)
 
@@ -36,12 +36,12 @@ def plot_parameter_sensitivity(param_name: str, param_values: list) -> None:
         params = general_params.copy()
         params[param_name] = value
         r = simulate_vasicek(**params)
-        plot_path(r=r, T=params["T"], b=params["b"], n_plot=N_PLOTS, ax=ax, title=PARAM_FORMATS[param_name](value))
+        plot_path(r=r, T=params["T"], reference=params["b"], reference_label="b", n_plot=V_N_PLOTS, ax=ax, title=PARAM_FORMATS[param_name](value))
     axes[0].set_ylabel("Short rate")
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="outside lower center", ncol=3, frameon=False)
     fixed_params = ", ".join(PARAM_FORMATS[name](general_params[name]) for name in PARAM_FORMATS if name != param_name)
     fig.suptitle(f"Vasicek short rate: effect of {PARAM_DESCRIPTIONS[param_name]} ({fixed_params})")
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    fig.savefig(RESULTS_DIR / f"sensitivity_{param_name}.png", dpi=150, bbox_inches="tight")
+    V_RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    fig.savefig(V_RESULTS_DIR / f"sensitivity_{param_name}.png", dpi=150, bbox_inches="tight")
     plt.show()

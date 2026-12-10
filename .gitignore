@@ -1,2 +1,5 @@
 *.pdf
 __pycache__/
+ois_parameters_all.csv
+.pytest_cache
+results/hull_white/zero_coupon_curve.png
