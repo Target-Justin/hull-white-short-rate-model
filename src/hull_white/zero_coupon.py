@@ -38,7 +38,6 @@ def plot_zero_coupon(n_se: float = 2) -> None:
     t, zc_rate, se_rate = compute_mc_zero_coupon_rate(r=r, dt=dt)
 
     nss_rate = compute_zero_coupon_rate(beta1=beta1, beta2=beta2, beta3=beta3, beta4=beta4, lambda1=lambda1, lambda2=lambda2, t=t)
-    # Gap in basis points (1 bp = 1e-4 in decimal)
     gap_bp, se_bp = (zc_rate - nss_rate) * 1e4, se_rate * 1e4
 
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.5), constrained_layout=True)
@@ -103,9 +102,7 @@ def plot_zero_coupon_robustness(n_se: float = 2) -> None:
                                     a=a, vol=vol, T=HW_T_ZC, n_steps=HW_N_STEPS_ZC, n_paths=HW_N_PATHS, seed=HW_SEED)
             t, zc_rate, se_rate = compute_mc_zero_coupon_rate(r=r, dt=dt)
             nss_rate = compute_zero_coupon_rate(beta1=beta1, beta2=beta2, beta3=beta3, beta4=beta4, lambda1=lambda1, lambda2=lambda2, t=t)
-            # Gap in basis points (1 bp = 1e-4 in decimal)
             gap_bp, se_bp = (zc_rate - nss_rate) * 1e4, se_rate * 1e4
-            # The band of the noisiest a is the widest one
             max_se_bp = np.maximum(max_se_bp, se_bp)
             ax.plot(t, gap_bp, linewidth=1.5, label=f"a = {a}")
         ax.fill_between(t, -n_se * max_se_bp, n_se * max_se_bp, color="grey", alpha=0.15, linewidth=0, label=f"± {n_se} SE (widest)")
@@ -149,17 +146,12 @@ def plot_zero_coupon_seeds(n_se: float = 2) -> None:
                                                                        weighting=HW_WEIGHTING, method=HW_METHOD)
     dt = HW_T_ZC / HW_N_STEPS_ZC
 
-    # Discretisation bias: with vol = 0 the paths are deterministic and the
-    # exact zero-coupon rate is the NSS rate. Two identical paths, as the
-    # standard error over a single path would divide by 0
     r = simulate_hull_white(beta1=beta1, beta2=beta2, beta3=beta3, beta4=beta4, lambda1=lambda1, lambda2=lambda2,
                             a=HW_A, vol=0.0, T=HW_T_ZC, n_steps=HW_N_STEPS_ZC, n_paths=2, seed=HW_SEED)
     t, euler_rate, _ = compute_mc_zero_coupon_rate(r=r, dt=dt)
     nss_rate = compute_zero_coupon_rate(beta1=beta1, beta2=beta2, beta3=beta3, beta4=beta4, lambda1=lambda1, lambda2=lambda2, t=t)
-    # Gaps in basis points (1 bp = 1e-4 in decimal)
     euler_bias_bp = (euler_rate - nss_rate) * 1e4
 
-    # Gap to the NSS curve for every seed, of shape (HW_N_SEEDS, n_steps)
     gaps_bp = []
     for seed in range(HW_N_SEEDS):
         r = simulate_hull_white(beta1=beta1, beta2=beta2, beta3=beta3, beta4=beta4, lambda1=lambda1, lambda2=lambda2,
@@ -169,7 +161,6 @@ def plot_zero_coupon_seeds(n_se: float = 2) -> None:
     gaps_bp = np.array(gaps_bp)
 
     mean_gap_bp = gaps_bp.mean(axis=0)
-    # Standard error of the mean over the seeds (not the Monte Carlo SE of one seed)
     se_mean_bp = gaps_bp.std(axis=0, ddof=1) / np.sqrt(HW_N_SEEDS)
     corrected_gap_bp = mean_gap_bp - euler_bias_bp
 
