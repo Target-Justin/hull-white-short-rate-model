@@ -157,5 +157,4 @@ The tests check the NSS formulas against finite differences and numerical integr
 
 - Kladívko, K. and Rusý, T. (2023), *Maximum likelihood estimation of the Hull–White model*, Journal of Empirical Finance 70, 227-247. [doi:10.1016/j.jempfin.2022.12.002](https://doi.org/10.1016/j.jempfin.2022.12.002)
 - Tuckman, B. and Serrat, A., *Fixed Income Securities*, chapters 7 to 9.
-- Hull, J. and White, A. (1990), *Pricing interest-rate-derivative securities*, The Review of Financial Studies 3(4), 573-592.
 - Hull, J. C., *Options, Futures, and Other Derivatives*, Pearson, chapters on interest rate models.
