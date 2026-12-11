@@ -1,8 +1,6 @@
 import numpy as np
 import pandas as pd
 
-from pathlib import Path
-
 
 def _check(lambda1: float, lambda2: float | None, t: np.ndarray) -> None:
     """
@@ -115,40 +113,3 @@ def compute_zero_coupon_rate(beta1: float, beta2: float, beta3: float, beta4: fl
     u1 = t / lambda1
     u2 = t / lambda2
     return beta1 + beta2 * (1 - np.exp(-u1)) / u1 + beta3 * ((1 - np.exp(-u1)) / u1 - np.exp(-u1)) + beta4 * ((1 - np.exp(-u2)) / u2 - np.exp(-u2))
-
-
-def load_nss_parameters(path: Path, curve: str, date: str, model: str, weighting: str, method: str) -> tuple[float, float, float, float, float, float]:
-    """
-    Load the parameters of one calibrated curve from the NSS project results.
-
-    Reads the parameters file (ois_parameters_all.csv, one row per curve,
-    date, model, weighting and method), keeps the only row matching the five
-    criteria and converts the betas from % to decimal. The lambdas are kept
-    in years.
-
-    Args:
-        path: Path of the parameters file.
-        curve: Curve name ("ESTR" or "SOFR").
-        date: Evaluation date ("YYYY-MM-DD").
-        model: "nss" or "ns" (an NS row has no beta4 and lambda2, so the
-            curve functions reject it).
-        weighting: "weighted" or "unweighted".
-        method: Calibration method ("TwoStep" or "Scipy").
-
-    Returns:
-        Tuple (beta1, beta2, beta3, beta4, lambda1, lambda2), the betas in
-        decimal, in the order expected by the curve functions.
-
-    Raises:
-        ValueError: If the criteria do not match exactly one row.
-    """
-
-    nss_ois_parameters = pd.read_csv(path)
-    nss_ois_parameters = nss_ois_parameters[(nss_ois_parameters["Curve"] == curve) & (nss_ois_parameters["Date"] == date)
-                                            & (nss_ois_parameters["Model"] == model) & (nss_ois_parameters["Weighting"] == weighting)
-                                            & (nss_ois_parameters["Method"] == method)]
-    if nss_ois_parameters.shape[0] != 1:
-        raise ValueError(f"Expected exactly 1 row in {path}, got {nss_ois_parameters.shape[0]} for Curve={curve}, Date={date}, Model={model}, Weighting={weighting}, Method={method}")
-    nss_ois_parameters[["Beta1", "Beta2", "Beta3", "Beta4"]] = nss_ois_parameters[["Beta1", "Beta2", "Beta3", "Beta4"]] / 100
-    beta1, beta2, beta3, beta4, lambda1, lambda2 = nss_ois_parameters[["Beta1", "Beta2", "Beta3", "Beta4", "Lambda1", "Lambda2"]].iloc[0]
-    return beta1, beta2, beta3, beta4, lambda1, lambda2

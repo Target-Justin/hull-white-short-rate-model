@@ -29,12 +29,22 @@ V_N_STEPS_ZC = 1500                   # N time steps (50 per year)
 
 # ---------- Hull-White ---------- #
 
-# Initial curve: NSS parameters calibrated in the NSS project
+# Initial curve: source (ecb: public ECB AAA curve, ois: Bloomberg OIS curve from the NSS project)
 
-HW_DATA_PATH = Path(__file__).parent / "data" / "ois_parameters_all.csv"
+HW_SOURCE = "ecb"                     # Source of the initial curve (ecb or ois)
 
+# ECB AAA curve: daily Svensson parameters published by the ECB
+
+HW_ECB_DIR = Path(__file__).parent / "data" / "ecb"
+HW_ECB_FILES = {"aaa_beta0.csv": "Beta1", "aaa_beta1.csv": "Beta2", "aaa_beta2.csv": "Beta3",
+                "aaa_beta3.csv": "Beta4", "aaa_tau1.csv": "Lambda1", "aaa_tau2.csv": "Lambda2"}
+HW_ECB_DATE = "2026-12-09"            # Curve date (YYYY-MM-DD, business day)
+
+# OIS curve: NSS parameters calibrated in the NSS project (Bloomberg data, not versioned)
+
+HW_OIS_PATH = Path(__file__).parent / "data" / "ois_parameters_all.csv"
 HW_CURVE = "ESTR"                     # Curve (ESTR or SOFR)
-HW_DATE = "2026-10-02"                # Evaluation date (YYYY-MM-DD)
+HW_OIS_DATE = "2026-10-02"            # Evaluation date (YYYY-MM-DD)
 HW_MODEL = "nss"                      # Model (nss only, ns has no lambda2)
 HW_WEIGHTING = "weighted"             # Weighting (weighted or unweighted)
 HW_METHOD = "TwoStep"                 # Calibration method (TwoStep or Scipy)

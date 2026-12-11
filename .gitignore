@@ -1,5 +1,10 @@
+# Papers
 *.pdf
+
+# Python and pytest caches
 __pycache__/
-ois_parameters_all.csv
 .pytest_cache
-results/hull_white/zero_coupon_curve.png
+
+# Bloomberg-derived data and figures (not versioned)
+ois_parameters_all.csv
+results/hull_white/*_ois.png

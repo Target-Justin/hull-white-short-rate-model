@@ -19,8 +19,9 @@ N_PATHS_TEST = 5000                   # N paths (half of config.py, to keep the 
 
 # ---------- Tolerances ---------- #
 
-# Euler bias measured with vol = 0 and 50 steps per year: about 1.2 bp,
-# hence 2 bp with a margin
+# Euler bias measured with vol = 0 and 50 steps per year: about 1.5 bp on
+# the ECB AAA curve of 2026-12-09 (1.2 bp on the €STR curve), hence 2 bp
+# with a margin
 EULER_BIAS_BP = 2
 # Euler is a first-order scheme: halving the step halves the error, the
 # ratio of the errors being 2 up to this relative tolerance
@@ -43,55 +44,55 @@ def max_gap_to_forward_bp(nss_parameters: tuple, n_steps: int) -> float:
 # ---------- theta and simulation ---------- #
 
 @pytest.mark.parametrize("a", [0.0, -0.1])
-def test_theta_rejects_non_positive_a(nss_parameters, a):
+def test_theta_rejects_non_positive_a(ecb_parameters, a):
     """theta(t) divides by 2a: a must be strictly positive."""
 
     with pytest.raises(ValueError, match="a must be strictly positive"):
-        compute_theta(*nss_parameters, a=a, vol=VOL_TEST, t=1.0)
+        compute_theta(*ecb_parameters, a=a, vol=VOL_TEST, t=1.0)
 
 
-def test_simulation_shape_and_start(nss_parameters):
+def test_simulation_shape_and_start(ecb_parameters):
     """The paths have shape (n_paths, n_steps + 1) and start at f(0, 0)."""
 
     n_paths, n_steps = 20, 50
-    r = simulate_hull_white(*nss_parameters, a=A_TEST, vol=VOL_TEST, T=T_TEST, n_steps=n_steps, n_paths=n_paths, seed=HW_SEED)
+    r = simulate_hull_white(*ecb_parameters, a=A_TEST, vol=VOL_TEST, T=T_TEST, n_steps=n_steps, n_paths=n_paths, seed=HW_SEED)
     assert r.shape == (n_paths, n_steps + 1)
-    assert np.allclose(r[:, 0], compute_forward(*nss_parameters, t=0.0))
+    assert np.allclose(r[:, 0], compute_forward(*ecb_parameters, t=0.0))
 
 
 # ---------- vol = 0: the short rate follows the forward curve ---------- #
 
-def test_zero_volatility_paths_are_identical(nss_parameters):
+def test_zero_volatility_paths_are_identical(ecb_parameters):
     """Without volatility, all the paths are the same."""
 
-    r = simulate_hull_white(*nss_parameters, a=A_TEST, vol=0.0, T=T_TEST, n_steps=N_STEPS_TEST, n_paths=5, seed=HW_SEED)
+    r = simulate_hull_white(*ecb_parameters, a=A_TEST, vol=0.0, T=T_TEST, n_steps=N_STEPS_TEST, n_paths=5, seed=HW_SEED)
     assert np.allclose(r, r[0])
 
 
-def test_zero_volatility_follows_forward(nss_parameters):
+def test_zero_volatility_follows_forward(ecb_parameters):
     """Without volatility, r(t) = f(0, t) up to the Euler bias."""
 
-    assert max_gap_to_forward_bp(nss_parameters, n_steps=N_STEPS_TEST) < EULER_BIAS_BP
+    assert max_gap_to_forward_bp(ecb_parameters, n_steps=N_STEPS_TEST) < EULER_BIAS_BP
 
 
-def test_euler_error_is_first_order(nss_parameters):
+def test_euler_error_is_first_order(ecb_parameters):
     """Halving the time step halves the gap to the forward curve (Euler, order 1)."""
 
-    ratio = (max_gap_to_forward_bp(nss_parameters, n_steps=N_STEPS_TEST // 2)
-             / max_gap_to_forward_bp(nss_parameters, n_steps=N_STEPS_TEST))
+    ratio = (max_gap_to_forward_bp(ecb_parameters, n_steps=N_STEPS_TEST // 2)
+             / max_gap_to_forward_bp(ecb_parameters, n_steps=N_STEPS_TEST))
     assert ratio == pytest.approx(2, rel=EULER_RATIO_TOLERANCE)
 
 
 # ---------- Monte Carlo: the model fits the initial curve ---------- #
 
 @pytest.mark.parametrize("a, vol", [(0.05, 0.01), (0.1, 0.01), (0.5, 0.02)])
-def test_monte_carlo_fits_initial_curve(nss_parameters, a, vol):
+def test_monte_carlo_fits_initial_curve(ecb_parameters, a, vol):
     """
     The Monte Carlo zero-coupon rates match the initial NSS rates for any a
     and vol: the gap stays within N_SE standard errors plus the Euler bias.
     """
 
-    r = simulate_hull_white(*nss_parameters, a=a, vol=vol, T=T_TEST, n_steps=N_STEPS_TEST, n_paths=N_PATHS_TEST, seed=HW_SEED)
+    r = simulate_hull_white(*ecb_parameters, a=a, vol=vol, T=T_TEST, n_steps=N_STEPS_TEST, n_paths=N_PATHS_TEST, seed=HW_SEED)
     t, zc_rate, se_rate = compute_mc_zero_coupon_rate(r=r, dt=T_TEST / N_STEPS_TEST)
-    gap = np.abs(zc_rate - compute_zero_coupon_rate(*nss_parameters, t=t))
+    gap = np.abs(zc_rate - compute_zero_coupon_rate(*ecb_parameters, t=t))
     assert np.all(gap <= N_SE * se_rate + EULER_BIAS_BP * BP)

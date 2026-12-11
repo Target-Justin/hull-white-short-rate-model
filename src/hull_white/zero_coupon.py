@@ -3,12 +3,24 @@ import numpy as np
 
 from matplotlib.ticker import PercentFormatter
 
-from config import (HW_DATA_PATH, HW_CURVE, HW_DATE, HW_MODEL, HW_WEIGHTING, HW_METHOD,
-                    HW_A, HW_VOL, HW_N_PATHS, HW_SEED, HW_A_VALUES, HW_VOL_VALUES, HW_T_ZC,
-                    HW_N_STEPS_ZC, HW_RESULTS_DIR, HW_N_SEEDS)
-from src.curves.nss_curve import load_nss_parameters, compute_zero_coupon_rate
+from config import (HW_SOURCE, HW_ECB_DIR, HW_ECB_FILES, HW_ECB_DATE,
+                    HW_OIS_PATH, HW_CURVE, HW_OIS_DATE, HW_MODEL, HW_WEIGHTING, HW_METHOD,
+                    HW_A, HW_VOL, HW_N_PATHS, HW_SEED, HW_A_VALUES, HW_VOL_VALUES,
+                    HW_RESULTS_DIR, HW_T_ZC, HW_N_STEPS_ZC, HW_N_SEEDS)
+from src.curves.load_parameters import load_ois_parameters, load_ecb_parameters
+from src.curves.nss_curve import compute_zero_coupon_rate
 from src.hull_white.hull_white import simulate_hull_white
 from src.utils.monte_carlo import compute_mc_zero_coupon_rate
+
+
+def _load_initial_curve() -> tuple[tuple[float, float, float, float, float, float], str]:
+    if HW_SOURCE == "ecb":
+        return load_ecb_parameters(ecb_dir=HW_ECB_DIR, ecb_files=HW_ECB_FILES, date=HW_ECB_DATE), f"ECB AAA {HW_ECB_DATE}"
+    elif HW_SOURCE == "ois":
+        return load_ois_parameters(path=HW_OIS_PATH, curve=HW_CURVE, date=HW_OIS_DATE, model=HW_MODEL,
+                                   weighting=HW_WEIGHTING, method=HW_METHOD), f"{HW_CURVE} {HW_OIS_DATE}"
+    else:
+        raise ValueError(f"Unknown source {HW_SOURCE}, expected ecb or ois")
 
 
 def plot_zero_coupon(n_se: float = 2) -> None:
@@ -30,8 +42,7 @@ def plot_zero_coupon(n_se: float = 2) -> None:
         n_se: Width of the band, in Monte Carlo standard errors.
     """
 
-    beta1, beta2, beta3, beta4, lambda1, lambda2 = load_nss_parameters(path=HW_DATA_PATH, curve=HW_CURVE, date=HW_DATE, model=HW_MODEL,
-                                                                       weighting=HW_WEIGHTING, method=HW_METHOD)
+    (beta1, beta2, beta3, beta4, lambda1, lambda2), curve_label = _load_initial_curve()
     r = simulate_hull_white(beta1=beta1, beta2=beta2, beta3=beta3, beta4=beta4, lambda1=lambda1, lambda2=lambda2,
                             a=HW_A, vol=HW_VOL, T=HW_T_ZC, n_steps=HW_N_STEPS_ZC, n_paths=HW_N_PATHS, seed=HW_SEED)
     dt = HW_T_ZC / HW_N_STEPS_ZC
@@ -64,9 +75,9 @@ def plot_zero_coupon(n_se: float = 2) -> None:
         ax.grid(alpha=0.3)
         ax.set_xlabel("Maturity (years)")
     fig.suptitle(f"Hull-White zero-coupon curve: Monte Carlo vs initial curve "
-                 f"({HW_CURVE} {HW_DATE}, a = {HW_A}, σ = {HW_VOL:.1%}, {HW_N_PATHS} paths, Δt = {dt})")
+                 f"({curve_label}, a = {HW_A}, σ = {HW_VOL:.1%}, {HW_N_PATHS} paths, Δt = {dt})")
     HW_RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    fig.savefig(HW_RESULTS_DIR / "zero_coupon_curve.png", dpi=150, bbox_inches="tight")
+    fig.savefig(HW_RESULTS_DIR / f"zero_coupon_curve_{HW_SOURCE}.png", dpi=150, bbox_inches="tight")
     plt.show()
 
 
@@ -89,8 +100,7 @@ def plot_zero_coupon_robustness(n_se: float = 2) -> None:
         n_se: Width of the band, in Monte Carlo standard errors.
     """
 
-    beta1, beta2, beta3, beta4, lambda1, lambda2 = load_nss_parameters(path=HW_DATA_PATH, curve=HW_CURVE, date=HW_DATE, model=HW_MODEL,
-                                                                       weighting=HW_WEIGHTING, method=HW_METHOD)
+    (beta1, beta2, beta3, beta4, lambda1, lambda2), curve_label = _load_initial_curve()
     dt = HW_T_ZC / HW_N_STEPS_ZC
 
     fig, axes = plt.subplots(1, len(HW_VOL_VALUES), figsize=(15, 4.5), sharey=True, constrained_layout=True)
@@ -115,9 +125,9 @@ def plot_zero_coupon_robustness(n_se: float = 2) -> None:
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="outside lower center", ncol=len(HW_A_VALUES) + 1, frameon=False)
     fig.suptitle(f"Hull-White zero-coupon curve: gap to the initial curve for several a and σ "
-                 f"({HW_CURVE} {HW_DATE}, {HW_N_PATHS} paths, Δt = {dt})")
+                 f"({curve_label}, {HW_N_PATHS} paths, Δt = {dt})")
     HW_RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    fig.savefig(HW_RESULTS_DIR / "zero_coupon_robustness.png", dpi=150, bbox_inches="tight")
+    fig.savefig(HW_RESULTS_DIR / f"zero_coupon_robustness_{HW_SOURCE}.png", dpi=150, bbox_inches="tight")
     plt.show()
 
 
@@ -142,8 +152,7 @@ def plot_zero_coupon_seeds(n_se: float = 2) -> None:
         n_se: Width of the bands, in standard errors of the mean.
     """
 
-    beta1, beta2, beta3, beta4, lambda1, lambda2 = load_nss_parameters(path=HW_DATA_PATH, curve=HW_CURVE, date=HW_DATE, model=HW_MODEL,
-                                                                       weighting=HW_WEIGHTING, method=HW_METHOD)
+    (beta1, beta2, beta3, beta4, lambda1, lambda2), curve_label = _load_initial_curve()
     dt = HW_T_ZC / HW_N_STEPS_ZC
 
     r = simulate_hull_white(beta1=beta1, beta2=beta2, beta3=beta3, beta4=beta4, lambda1=lambda1, lambda2=lambda2,
@@ -185,7 +194,7 @@ def plot_zero_coupon_seeds(n_se: float = 2) -> None:
         ax.set_xlabel("Maturity (years)")
         ax.legend(frameon=False)
     fig.suptitle(f"Hull-White zero-coupon curve: Monte Carlo noise vs discretisation bias "
-                 f"({HW_CURVE} {HW_DATE}, a = {HW_A}, σ = {HW_VOL:.1%}, {HW_N_SEEDS} seeds × {HW_N_PATHS} paths, Δt = {dt})")
+                 f"({curve_label}, a = {HW_A}, σ = {HW_VOL:.1%}, {HW_N_SEEDS} seeds × {HW_N_PATHS} paths, Δt = {dt})")
     HW_RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    fig.savefig(HW_RESULTS_DIR / "zero_coupon_seeds.png", dpi=150, bbox_inches="tight")
+    fig.savefig(HW_RESULTS_DIR / f"zero_coupon_seeds_{HW_SOURCE}.png", dpi=150, bbox_inches="tight")
     plt.show()
