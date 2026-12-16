@@ -6,23 +6,8 @@ from matplotlib.ticker import PercentFormatter
 
 def plot_path(r: np.ndarray, T: float, n_plot: int, ax: plt.Axes, title: str, reference: float | np.ndarray | None = None, reference_label: str | None = None) -> None:
     """
-    Plot simulated short rate paths on a given axis.
-
-    Draws a few sample paths, the empirical mean across all paths, the
-    5%-95% empirical quantile band and, optionally, a reference level: a
-    constant (the long-term mean b under Vasicek) or a curve over time (the
-    initial forward curve f(0, t) under Hull-White).
-
-    Args:
-        r: Simulated paths, of shape (n_paths, n_steps + 1).
-        T: Simulation horizon (in years), used to build the time axis.
-        n_plot: Number of sample paths to display.
-        ax: Matplotlib axis to draw on.
-        title: Title of the subplot.
-        reference: Optional reference level, either a scalar drawn as a
-            horizontal line or an array of shape (n_steps + 1,) drawn
-            against time. Nothing is drawn if None.
-        reference_label: Legend label of the reference level.
+    Plot a few short rate paths, the empirical mean and the 5%-95% band on ax.
+    reference: optional level, a scalar (Vasicek b) or a curve over time (Hull-White f(0, t)).
     """
 
     n_steps = r.shape[1] - 1

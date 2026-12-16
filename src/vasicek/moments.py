@@ -8,19 +8,7 @@ from src.vasicek.vasicek import simulate_vasicek, compute_vasicek_moments
 
 
 def plot_moments_check(n_se: float = 2) -> None:
-    """
-    Compare the empirical moments of the simulated Vasicek short rate with
-    their closed-form values.
-
-    Simulates the model with the base parameters from config.py, then draws
-    the empirical mean and variance across paths at every date, against the
-    closed-form curves surrounded by a band of n_se Monte Carlo standard
-    errors. If the simulation is correct, the empirical curves stay inside
-    the bands.
-
-    Args:
-        n_se: Width of the band, in Monte Carlo standard errors.
-    """
+    """Empirical mean and variance of the simulated paths vs closed forms (band of n_se standard errors)."""
 
     r = simulate_vasicek(r0=V_R0, a=V_A, b=V_B, vol=V_VOL, T=V_T, n_steps=V_N_STEPS, n_paths=V_N_PATHS, seed=V_SEED)
     t = np.linspace(0, V_T, V_N_STEPS + 1)

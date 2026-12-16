@@ -13,19 +13,7 @@ PARAM_FORMATS = {"r0": lambda x: f"r0 = {x:.1%}", "b": lambda x: f"b = {x:.1%}",
 
 
 def plot_parameter_sensitivity(param_name: str, param_values: list) -> None:
-    """
-    Plot the sensitivity of the Vasicek short rate to one parameter.
-
-    Simulates the model once per value in param_values, all other parameters
-    being set to their base values from config.py, and draws one subplot per
-    value on a shared y-axis. The same seed is used for every simulation, so
-    differences between subplots only come from the parameter.
-
-    Args:
-        param_name: Name of the varying parameter, matching an argument of
-            simulate_vasicek ("r0", "b", "a" or "vol").
-        param_values: Values taken by the varying parameter.
-    """
+    """One subplot per value of param_name, other parameters at their base values, same seed for all."""
 
     general_params = {"r0": V_R0, "b": V_B, "a": V_A, "vol": V_VOL,
               "T": V_T, "n_steps": V_N_STEPS, "n_paths": V_N_PATHS, "seed": V_SEED}

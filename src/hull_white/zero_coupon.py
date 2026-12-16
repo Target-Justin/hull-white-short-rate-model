@@ -24,23 +24,7 @@ def _load_initial_curve() -> tuple[tuple[float, float, float, float, float, floa
 
 
 def plot_zero_coupon(n_se: float = 2) -> None:
-    """
-    Plot the Hull-White zero-coupon rate curve obtained by Monte Carlo against
-    the initial NSS curve, and the gap between the two in basis points.
-
-    Loads the NSS parameters of the curve selected in config.py, simulates the
-    model up to HW_T_ZC and computes the zero-coupon rates
-    R(0, t) = -ln P(0, t) / t for every maturity of the grid with
-    compute_mc_zero_coupon_rate, t = 0 being excluded. Since theta(t) is
-    fitted to the initial curve, the Monte Carlo rates should match the NSS
-    rates from compute_zero_coupon_rate for any a and vol, up to the Monte
-    Carlo noise and the Euler bias. The Monte Carlo curve is drawn with a band
-    of n_se standard errors, the standard error of the rate being approximated
-    by SE(P) / (P * t). The figure is saved in HW_RESULTS_DIR.
-
-    Args:
-        n_se: Width of the band, in Monte Carlo standard errors.
-    """
+    """Monte Carlo zero-coupon curve vs the initial NSS curve, and the gap in bp (band of n_se standard errors)."""
 
     (beta1, beta2, beta3, beta4, lambda1, lambda2), curve_label = _load_initial_curve()
     r = simulate_hull_white(beta1=beta1, beta2=beta2, beta3=beta3, beta4=beta4, lambda1=lambda1, lambda2=lambda2,
@@ -82,23 +66,7 @@ def plot_zero_coupon(n_se: float = 2) -> None:
 
 
 def plot_zero_coupon_robustness(n_se: float = 2) -> None:
-    """
-    Check that the Hull-White model fits the initial NSS curve for any mean
-    reversion speed and volatility.
-
-    Loads the NSS parameters of the curve selected in config.py and, for every
-    pair (a, vol) of HW_A_VALUES x HW_VOL_VALUES, simulates the model up to
-    HW_T_ZC with the same seed, converts the Monte Carlo zero-coupon prices
-    into rates with compute_mc_zero_coupon_rate and computes the gap to the
-    NSS rates in basis points. Draws one subplot per volatility, with one gap
-    curve per mean reversion speed and the band of n_se standard errors of
-    the noisiest one (the smallest a). Since theta(t) is fitted to the
-    initial curve, every gap should stay close to 0, up to the Monte Carlo
-    noise and the Euler bias. The figure is saved in HW_RESULTS_DIR.
-
-    Args:
-        n_se: Width of the band, in Monte Carlo standard errors.
-    """
+    """Gap to the initial NSS curve for every (a, vol) in the grid: it should stay near 0 for all of them."""
 
     (beta1, beta2, beta3, beta4, lambda1, lambda2), curve_label = _load_initial_curve()
     dt = HW_T_ZC / HW_N_STEPS_ZC
@@ -133,23 +101,8 @@ def plot_zero_coupon_robustness(n_se: float = 2) -> None:
 
 def plot_zero_coupon_seeds(n_se: float = 2) -> None:
     """
-    Separate the Monte Carlo noise from the discretisation bias, by averaging
-    the gap to the initial NSS curve over many seeds.
-
-    Loads the NSS parameters of the curve selected in config.py and simulates
-    the model up to HW_T_ZC with HW_A and HW_VOL for HW_N_SEEDS seeds. For
-    each seed, the Monte Carlo zero-coupon rates (compute_mc_zero_coupon_rate)
-    are compared to the NSS rates (compute_zero_coupon_rate). The mean gap
-    over the seeds is drawn with a band of n_se standard errors of the mean,
-    against the discretisation bias, measured with vol = 0: the model is then
-    deterministic, its exact solution is r(t) = f(0, t), and the whole gap
-    comes from the Euler scheme and the trapezoidal rule. If the Monte Carlo
-    is unbiased, the mean gap matches this bias, and the corrected gap (mean
-    gap minus bias) stays within its band around 0. The figure is saved in
-    HW_RESULTS_DIR.
-
-    Args:
-        n_se: Width of the bands, in standard errors of the mean.
+    Separate Monte Carlo noise from discretisation bias: mean gap over HW_N_SEEDS seeds
+    vs the Euler bias measured with vol = 0 (deterministic model, exact solution r(t) = f(0, t)).
     """
 
     (beta1, beta2, beta3, beta4, lambda1, lambda2), curve_label = _load_initial_curve()

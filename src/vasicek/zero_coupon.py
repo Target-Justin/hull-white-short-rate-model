@@ -9,21 +9,7 @@ from src.vasicek.vasicek import simulate_vasicek, compute_vasicek_zero_coupon_pr
 
 
 def plot_zero_coupon(n_se: float = 2) -> None:
-    """
-    Plot the Vasicek zero-coupon rate curve obtained by Monte Carlo against
-    the closed-form curve, and the gap between the two in basis points.
-
-    Simulates the model up to V_T_ZC with the base parameters from config.py
-    and computes the zero-coupon rates R(0, t) = -ln P(0, t) / t for every
-    maturity of the grid with compute_mc_zero_coupon_rate, t = 0 being
-    excluded. The closed-form rates come from
-    compute_vasicek_zero_coupon_price. The Monte Carlo curve is drawn with a
-    band of n_se standard errors, the standard error of the rate being
-    approximated by SE(P) / (P * t). The figure is saved in V_RESULTS_DIR.
-
-    Args:
-        n_se: Width of the band, in Monte Carlo standard errors.
-    """
+    """Monte Carlo zero-coupon curve vs the Vasicek closed form, and the gap in bp."""
 
     r = simulate_vasicek(r0=V_R0, a=V_A, b=V_B, vol=V_VOL, T=V_T_ZC, n_steps=V_N_STEPS_ZC, n_paths=V_N_PATHS, seed=V_SEED)
     dt = V_T_ZC / V_N_STEPS_ZC
