@@ -80,11 +80,26 @@ HW_RESULTS_DIR = Path(__file__).parent / "results" / "hull_white"
 
 # Market data: rates in decimal
 
-MLE_TENORS = [0.25, 0.5, 1, 2, 3, 4, 5, 6, 7, 10, 15]    # Tenors (years)
+MLE_TENORS = [0.25, 1, 2, 5, 10, 15]   # Tenors (years)
 MLE_START = "2024-12-09"                                 # First curve date (YYYY-MM-DD)
 MLE_END = HW_ECB_DATE                                    # Last curve date (YYYY-MM-DD)
 MLE_DT = 1 / 252                                         # Time step between two curves (years)
 
+# Optimisation (Nelder-Mead on log a, log vol, risk price)
+
+MLE_A0 = 0.1                          # Initial mean reversion speed
+MLE_VOL0 = 0.005                      # Initial volatility
+MLE_RISK_PRICE0 = 0.1                 # Initial market price of risk (not 0)
+MLE_OPTIONS = {"xatol": 1e-4, "fatol": 1e-3, "maxiter": 2000}
+
 # Output folder for figures
 
 MLE_RESULTS_DIR = Path(__file__).parent / "results" / "estimation"
+
+
+# ---------- Run ---------- #
+
+RUN_VASICEK = False                   # Vasicek figures
+RUN_HULL_WHITE = False                # Hull-White figures
+RUN_ESTIMATION = True                 # Maximum likelihood estimation
+SHOW_FIGURES = False                  # Open the figures (False: saved in results/ only)

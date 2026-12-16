@@ -1,5 +1,8 @@
 import numpy as np
 import pandas as pd
+import warnings
+
+from scipy.optimize import minimize
 
 from src.curves.nss_curve import compute_forward, compute_zero_coupon_rate
 
@@ -72,6 +75,9 @@ def compute_log_likelihood(a: float, vol: float, risk_price: float, market_yield
     covariance is replaced by its estimate from the errors themselves.
     """
 
+    yields_array = market_yields.to_numpy()
+    parameters_array = curve_parameters.to_numpy()
+
     n_dates = len(market_yields)
 
     b_tau = compute_b_tau(a=a, tenors=tenors)
@@ -83,10 +89,10 @@ def compute_log_likelihood(a: float, vol: float, risk_price: float, market_yield
 
     for k in range(1, n_dates):
 
-        parameters = tuple(curve_parameters.iloc[k - 1])
-        yield_today = market_yields.iloc[k].to_numpy()
+        parameters = tuple(parameters_array[k - 1])
+        yields_today = yields_array[k]
         a_tau = compute_a_tau(parameters=parameters, a=a, vol=vol, tenors=tenors, dt=dt)
-        r, epsilon = infer_short_rate(yields=yield_today, a_tau=a_tau, h_matrix=h_matrix)
+        r, epsilon = infer_short_rate(yields=yields_today, a_tau=a_tau, h_matrix=h_matrix)
         mean, variance = compute_short_rate_moments(parameters=parameters, a=a, vol=vol, risk_price=risk_price, dt=dt)
 
         log_likelihood += -1/2 * np.log(variance) - (r - mean)**2 / (2*variance)
@@ -97,3 +103,25 @@ def compute_log_likelihood(a: float, vol: float, risk_price: float, market_yield
 
     log_likelihood -= (n_dates-1) * np.log(abs(b_tilde)) + ((n_dates-1)/2) * np.linalg.slogdet(sigma_hat)[1]
     return log_likelihood
+
+
+def estimate_parameters(market_yields: pd.DataFrame, curve_parameters: pd.DataFrame, tenors: np.ndarray, dt: float, initial_guess: tuple[float, float, float], options: dict) -> tuple[np.ndarray, float]:
+    """
+    Maximum likelihood estimates of (a, vol, risk_price) and the maximum log-likelihood.
+    Nelder-Mead runs on (log a, log vol, risk_price), so a and vol stay positive without bounds.
+    """
+
+    def objective(x: np.ndarray) -> float:
+        return -compute_log_likelihood(a=np.exp(x[0]), vol=np.exp(x[1]), risk_price=x[2], market_yields=market_yields,
+                                        curve_parameters=curve_parameters, tenors=tenors, dt=dt)
+
+    x0 = (np.log(initial_guess[0]), np.log(initial_guess[1]), initial_guess[2])
+
+    res = minimize(objective, x0=x0, method="Nelder-Mead", options=options)
+
+    if not res.success:
+        warnings.warn(f"Nelder-Mead did not converge: {res.message}")
+
+    estimates = np.array([np.exp(res.x[0]), np.exp(res.x[1]), res.x[2]])
+
+    return estimates, -res.fun
