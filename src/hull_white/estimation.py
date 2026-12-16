@@ -1,0 +1,99 @@
+import numpy as np
+import pandas as pd
+
+from src.curves.nss_curve import compute_forward, compute_zero_coupon_rate
+
+
+def compute_b_tau(a: float, tenors: np.ndarray) -> np.ndarray:
+    """Sensitivity of the tau-yield to the short rate: b(tau) = (1 - e^{-a tau}) / (a tau)."""
+    return (1 - np.exp(-a * tenors)) / (a * tenors)
+
+
+def compute_a_tau(parameters: tuple[float, float, float, float, float, float], a: float, vol: float, tenors: np.ndarray, dt: float) -> np.ndarray:
+    """
+    Constant term of the Hull-White yields, from the NSS curve of the previous day:
+    a(tau) = f(dt, dt + tau) - b(tau) f(dt) + b(tau)^2 tau vol^2 / (4a) (1 - e^{-2a dt}).
+    """
+
+    b_tau = compute_b_tau(a=a, tenors=tenors)
+    forward_dt = compute_forward(*parameters, t=dt)
+    rate_dt = compute_zero_coupon_rate(*parameters, t=dt)
+    rate_dt_tau = compute_zero_coupon_rate(*parameters, t=dt + tenors)
+    forward = ((dt + tenors) * rate_dt_tau - dt * rate_dt) / tenors
+
+    return forward - b_tau * forward_dt + b_tau**2 * tenors * vol**2 / (4*a) * (1 - np.exp(-2*a*dt))
+
+
+def compute_short_rate_moments(parameters: tuple[float, float, float, float, float, float], a: float, vol: float, risk_price: float, dt: float) -> tuple[float, float]:
+    """Mean and variance of today's short rate given yesterday's curve, under P."""
+
+    forward_dt = compute_forward(*parameters, t=dt)
+
+    mean = forward_dt + vol**2 / (2 * a**2) * (1 - np.exp(-a * dt))**2 + risk_price * vol / a * (1 - np.exp(-a * dt))
+    variance = vol**2 / (2*a) * (1 - np.exp(-2 * a * dt))
+
+    return mean, variance
+
+
+def compute_h_matrix(b_tau: np.ndarray) -> np.ndarray:
+    """
+    Transformation matrix H = (b W): b_tau in the first column, then an identity for the
+    first n - 1 tenors and a last row of 1 / sqrt(n - 1).
+    """
+
+    n = len(b_tau)
+    h_matrix = np.zeros((n,n))
+
+    h_matrix[:, 0] = b_tau
+    h_matrix[:n-1, 1:] = np.eye(n - 1)
+    h_matrix[n-1, 1:] = 1 / np.sqrt(n - 1)
+
+    return h_matrix
+
+
+def compute_b_tilde(b_tau: np.ndarray) -> float:
+    """Determinant of H, used as the Jacobian in the likelihood: b(tau_n) - sum of the other b(tau) / sqrt(n - 1)."""
+
+    n = len(b_tau)
+    return b_tau[-1] - 1 / np.sqrt(n - 1) * np.sum(b_tau[:-1])
+
+
+def infer_short_rate(yields: np.ndarray, a_tau: np.ndarray, h_matrix: np.ndarray) -> tuple[float, np.ndarray]:
+    """Short rate and postcalibration errors of one day, solving yields = a_tau + H (r, errors)."""
+
+    sol = np.linalg.solve(h_matrix, yields - a_tau)
+    return sol[0], sol[1:]
+
+
+def compute_log_likelihood(a: float, vol: float, risk_price: float, market_yields: pd.DataFrame, curve_parameters: pd.DataFrame, tenors: np.ndarray, dt: float) -> float:
+    """
+    Profile log-likelihood of the Hull-White parameters over the whole history (constants dropped):
+    each day, the short rate and errors are inferred from yesterday's curve, and the error
+    covariance is replaced by its estimate from the errors themselves.
+    """
+
+    n_dates = len(market_yields)
+
+    b_tau = compute_b_tau(a=a, tenors=tenors)
+    h_matrix = compute_h_matrix(b_tau=b_tau)
+    b_tilde = compute_b_tilde(b_tau=b_tau)
+
+    log_likelihood = 0
+    errors = []
+
+    for k in range(1, n_dates):
+
+        parameters = tuple(curve_parameters.iloc[k - 1])
+        yield_today = market_yields.iloc[k].to_numpy()
+        a_tau = compute_a_tau(parameters=parameters, a=a, vol=vol, tenors=tenors, dt=dt)
+        r, epsilon = infer_short_rate(yields=yield_today, a_tau=a_tau, h_matrix=h_matrix)
+        mean, variance = compute_short_rate_moments(parameters=parameters, a=a, vol=vol, risk_price=risk_price, dt=dt)
+
+        log_likelihood += -1/2 * np.log(variance) - (r - mean)**2 / (2*variance)
+        errors.append(epsilon)
+
+    errors = np.array(errors)
+    sigma_hat = errors.T @ errors / (n_dates - 1)
+
+    log_likelihood -= (n_dates-1) * np.log(abs(b_tilde)) + ((n_dates-1)/2) * np.linalg.slogdet(sigma_hat)[1]
+    return log_likelihood
