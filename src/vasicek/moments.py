@@ -4,6 +4,7 @@ import numpy as np
 from matplotlib.ticker import PercentFormatter
 
 from config import V_R0, V_B, V_A, V_VOL, V_T, V_N_STEPS, V_N_PATHS, V_SEED, V_RESULTS_DIR
+from src.utils.plots import finish_figure
 from src.vasicek.vasicek import simulate_vasicek, compute_vasicek_moments
 
 
@@ -33,6 +34,4 @@ def plot_moments_check(n_se: float = 2) -> None:
     fig.legend(handles, labels, loc="outside lower center", ncol=3, frameon=False)
     fig.suptitle(f"Vasicek short rate: empirical vs closed-form moments "
                  f"(r0 = {V_R0:.1%}, b = {V_B:.1%}, a = {V_A}, σ = {V_VOL:.1%}, {V_N_PATHS} paths, Δt = {V_T / V_N_STEPS})")
-    V_RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    fig.savefig(V_RESULTS_DIR / "moments_check.png", dpi=150, bbox_inches="tight")
-    plt.show()
+    finish_figure(fig, V_RESULTS_DIR / "moments_check.png")

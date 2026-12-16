@@ -1,6 +1,7 @@
 import matplotlib.pyplot as plt
 import numpy as np
 
+from config import SHOW_FIGURES
 from matplotlib.ticker import PercentFormatter
 
 
@@ -24,3 +25,14 @@ def plot_path(r: np.ndarray, T: float, n_plot: int, ax: plt.Axes, title: str, re
     ax.grid(alpha=0.3)
     ax.set_xlabel("Time (years)")
     ax.set_title(title)
+
+
+def finish_figure(fig: plt.Figure, path) -> None:
+    """Save the figure, then show it if SHOW_FIGURES is True, otherwise close it."""
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=150, bbox_inches="tight")
+    if SHOW_FIGURES:
+        plt.show()
+    else:
+        plt.close(fig)

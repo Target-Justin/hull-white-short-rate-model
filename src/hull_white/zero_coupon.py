@@ -11,6 +11,7 @@ from src.curves.load_parameters import load_ois_parameters, load_ecb_parameters
 from src.curves.nss_curve import compute_zero_coupon_rate
 from src.hull_white.hull_white import simulate_hull_white
 from src.utils.monte_carlo import compute_mc_zero_coupon_rate
+from src.utils.plots import finish_figure
 
 
 def _load_initial_curve() -> tuple[tuple[float, float, float, float, float, float], str]:
@@ -60,9 +61,7 @@ def plot_zero_coupon(n_se: float = 2) -> None:
         ax.set_xlabel("Maturity (years)")
     fig.suptitle(f"Hull-White zero-coupon curve: Monte Carlo vs initial curve "
                  f"({curve_label}, a = {HW_A}, σ = {HW_VOL:.1%}, {HW_N_PATHS} paths, Δt = {dt})")
-    HW_RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    fig.savefig(HW_RESULTS_DIR / f"zero_coupon_curve_{HW_SOURCE}.png", dpi=150, bbox_inches="tight")
-    plt.show()
+    finish_figure(fig, HW_RESULTS_DIR / f"zero_coupon_curve_{HW_SOURCE}.png")
 
 
 def plot_zero_coupon_robustness(n_se: float = 2) -> None:
@@ -94,9 +93,7 @@ def plot_zero_coupon_robustness(n_se: float = 2) -> None:
     fig.legend(handles, labels, loc="outside lower center", ncol=len(HW_A_VALUES) + 1, frameon=False)
     fig.suptitle(f"Hull-White zero-coupon curve: gap to the initial curve for several a and σ "
                  f"({curve_label}, {HW_N_PATHS} paths, Δt = {dt})")
-    HW_RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    fig.savefig(HW_RESULTS_DIR / f"zero_coupon_robustness_{HW_SOURCE}.png", dpi=150, bbox_inches="tight")
-    plt.show()
+    finish_figure(fig, HW_RESULTS_DIR / f"zero_coupon_robustness_{HW_SOURCE}.png")
 
 
 def plot_zero_coupon_seeds(n_se: float = 2) -> None:
@@ -148,6 +145,4 @@ def plot_zero_coupon_seeds(n_se: float = 2) -> None:
         ax.legend(frameon=False)
     fig.suptitle(f"Hull-White zero-coupon curve: Monte Carlo noise vs discretisation bias "
                  f"({curve_label}, a = {HW_A}, σ = {HW_VOL:.1%}, {HW_N_SEEDS} seeds × {HW_N_PATHS} paths, Δt = {dt})")
-    HW_RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    fig.savefig(HW_RESULTS_DIR / f"zero_coupon_seeds_{HW_SOURCE}.png", dpi=150, bbox_inches="tight")
-    plt.show()
+    finish_figure(fig, HW_RESULTS_DIR / f"zero_coupon_seeds_{HW_SOURCE}.png")

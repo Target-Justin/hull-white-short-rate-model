@@ -5,6 +5,7 @@ from matplotlib.ticker import PercentFormatter
 
 from config import V_R0, V_A, V_B, V_VOL, V_N_PATHS, V_SEED, V_T_ZC, V_N_STEPS_ZC, V_RESULTS_DIR
 from src.utils.monte_carlo import compute_mc_zero_coupon_rate
+from src.utils.plots import finish_figure
 from src.vasicek.vasicek import simulate_vasicek, compute_vasicek_zero_coupon_price
 
 
@@ -45,6 +46,4 @@ def plot_zero_coupon(n_se: float = 2) -> None:
         ax.set_xlabel("Maturity (years)")
     fig.suptitle(f"Vasicek zero-coupon curve: Monte Carlo vs closed form "
                  f"(r0 = {V_R0:.1%}, b = {V_B:.1%}, a = {V_A}, σ = {V_VOL:.1%}, {V_N_PATHS} paths, Δt = {dt})")
-    V_RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    fig.savefig(V_RESULTS_DIR / "zero_coupon_curve.png", dpi=150, bbox_inches="tight")
-    plt.show()
+    finish_figure(fig, V_RESULTS_DIR / "zero_coupon_curve.png")

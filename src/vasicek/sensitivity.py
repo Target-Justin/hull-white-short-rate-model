@@ -1,7 +1,7 @@
 import matplotlib.pyplot as plt
 
 from config import V_R0, V_B, V_A, V_VOL, V_T, V_N_STEPS, V_N_PATHS, V_SEED, V_N_PLOTS, V_RESULTS_DIR
-from src.utils.plots import plot_path
+from src.utils.plots import plot_path, finish_figure
 from src.vasicek.vasicek import simulate_vasicek
 
 
@@ -30,6 +30,4 @@ def plot_parameter_sensitivity(param_name: str, param_values: list) -> None:
     fig.legend(handles, labels, loc="outside lower center", ncol=3, frameon=False)
     fixed_params = ", ".join(PARAM_FORMATS[name](general_params[name]) for name in PARAM_FORMATS if name != param_name)
     fig.suptitle(f"Vasicek short rate: effect of {PARAM_DESCRIPTIONS[param_name]} ({fixed_params})")
-    V_RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    fig.savefig(V_RESULTS_DIR / f"sensitivity_{param_name}.png", dpi=150, bbox_inches="tight")
-    plt.show()
+    finish_figure(fig, V_RESULTS_DIR / f"sensitivity_{param_name}.png")
