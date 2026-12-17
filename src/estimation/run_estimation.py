@@ -5,8 +5,8 @@ from config import (HW_ECB_DIR, HW_ECB_FILES,
                     MLE_A0, MLE_VOL0, MLE_RISK_PRICE0, MLE_OPTIONS)
 from src.curves.load_parameters import load_ecb_history
 from src.curves.market_yields import compute_market_yields
-from src.hull_white.estimation import estimate_parameters
-from src.hull_white.estimation_plots import plot_estimation
+from src.estimation.estimation import estimate_parameters
+from src.estimation.estimation_plots import plot_estimation
 
 
 def run_estimation() -> None:
