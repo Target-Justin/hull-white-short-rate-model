@@ -2,12 +2,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from config import HW_ECB_DIR, HW_ECB_FILES, HW_SEED, MLE_TENORS, MLE_START, MLE_END, MLE_DT, MLE_A0, MLE_VOL0, MLE_RISK_PRICE0, MLE_OPTIONS
+from config import (HW_ECB_DIR, HW_ECB_FILES, HW_SEED, MLE_TENORS, MLE_START, MLE_END, MLE_DT, MLE_A0, MLE_VOL0,
+                    MLE_RISK_PRICE0, MLE_OPTIONS, MLE_SIM_A, MLE_SIM_VOL, MLE_SIM_RISK_PRICE, MLE_SIM_ERROR_STD, MLE_SIM_SEED)
 from src.curves.load_parameters import load_ecb_history
 from src.curves.market_yields import compute_market_yields
 from src.curves.nss_curve import compute_forward, compute_zero_coupon_rate
-from src.hull_white.estimation import (compute_b_tau, compute_a_tau, compute_short_rate_moments, compute_h_matrix,
+from src.estimation.estimation import (compute_b_tau, compute_a_tau, compute_short_rate_moments, compute_h_matrix,
                                        compute_b_tilde, infer_short_rate, compute_log_likelihood, estimate_parameters)
+from src.estimation.validation import simulate_market_yields
 from src.hull_white.hull_white import simulate_hull_white
 
 
@@ -132,3 +134,33 @@ def test_estimation_warns_without_convergence(market_data):
     with pytest.warns(UserWarning, match="did not converge"):
         estimate_parameters(market_yields=market_yields, curve_parameters=curve_parameters, tenors=TENORS, dt=MLE_DT,
                             initial_guess=(MLE_A0, MLE_VOL0, MLE_RISK_PRICE0), options={"maxiter": 5})
+
+
+# ---------- Validation on simulated data ---------- #
+
+@pytest.fixture(scope="module")
+def simulated_yields(market_data) -> pd.DataFrame:
+    """Yields simulated with the true parameters of config.py, from the ECB curves of the previous days."""
+
+    _, curve_parameters = market_data
+    return simulate_market_yields(curve_parameters=curve_parameters, tenors=TENORS, dt=MLE_DT, a=MLE_SIM_A, vol=MLE_SIM_VOL,
+                                  risk_price=MLE_SIM_RISK_PRICE, error_std=MLE_SIM_ERROR_STD, seed=MLE_SIM_SEED)
+
+
+def test_simulated_yields_shape(market_data, simulated_yields):
+    """Same dates and tenors as the market yields, no missing value."""
+
+    market_yields, _ = market_data
+    assert simulated_yields.index.equals(market_yields.index)
+    assert list(simulated_yields.columns) == list(market_yields.columns)
+    assert not simulated_yields.isna().any().any()
+
+
+def test_estimation_recovers_simulated_parameters(market_data, simulated_yields):
+    """On simulated yields, the estimates of a and vol are close to the true values (risk price too imprecise to test)."""
+
+    _, curve_parameters = market_data
+    (a, vol, _), _ = estimate_parameters(market_yields=simulated_yields, curve_parameters=curve_parameters, tenors=TENORS,
+                                         dt=MLE_DT, initial_guess=(MLE_A0, MLE_VOL0, MLE_RISK_PRICE0), options=MLE_OPTIONS)
+    assert a == pytest.approx(MLE_SIM_A, abs=0.05)
+    assert vol == pytest.approx(MLE_SIM_VOL, rel=0.1)

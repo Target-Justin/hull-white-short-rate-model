@@ -92,6 +92,15 @@ MLE_VOL0 = 0.005                      # Initial volatility
 MLE_RISK_PRICE0 = 0.1                 # Initial market price of risk (not 0)
 MLE_OPTIONS = {"xatol": 1e-4, "fatol": 1e-3, "maxiter": 2000}
 
+# Validation on simulated data (true parameters)
+
+MLE_SIM_A = 0.1                       # Mean reversion speed
+MLE_SIM_VOL = 0.005                   # Volatility
+MLE_SIM_RISK_PRICE = 0.3              # Market price of risk
+MLE_SIM_ERROR_STD = 2e-4              # Error std (2 bp)
+MLE_SIM_SEED = 123
+MLE_SIM_N_SEEDS = 20                  # Simulated histories
+
 # Output folder for figures
 
 MLE_RESULTS_DIR = Path(__file__).parent / "results" / "estimation"
@@ -102,4 +111,5 @@ MLE_RESULTS_DIR = Path(__file__).parent / "results" / "estimation"
 RUN_VASICEK = False                   # Vasicek figures
 RUN_HULL_WHITE = False                # Hull-White figures
 RUN_ESTIMATION = True                 # Maximum likelihood estimation
+RUN_VALIDATION = True                 # Estimation on simulated data (about 1-2 min)
 SHOW_FIGURES = False                  # Open the figures (False: saved in results/ only)
