@@ -92,6 +92,11 @@ MLE_VOL0 = 0.005                      # Initial volatility
 MLE_RISK_PRICE0 = 0.1                 # Initial market price of risk (not 0)
 MLE_OPTIONS = {"xatol": 1e-4, "fatol": 1e-3, "maxiter": 2000}
 
+# Confidence intervals (Wald)
+
+MLE_HESSIAN_STEPS = (1e-3, 1e-5, 0.02)   # Finite difference steps for a, vol, risk price
+MLE_CONFIDENCE = 0.95                    # Confidence level (joint region, as in the paper)
+
 # Validation on simulated data (true parameters)
 
 MLE_SIM_A = 0.1                       # Mean reversion speed

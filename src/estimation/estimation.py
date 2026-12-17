@@ -3,6 +3,8 @@ import pandas as pd
 import warnings
 
 from scipy.optimize import minimize
+from scipy.stats import chi2
+from typing import Callable
 
 from src.curves.nss_curve import compute_forward, compute_zero_coupon_rate
 
@@ -125,3 +127,52 @@ def estimate_parameters(market_yields: pd.DataFrame, curve_parameters: pd.DataFr
     estimates = np.array([np.exp(res.x[0]), np.exp(res.x[1]), res.x[2]])
 
     return estimates, -res.fun
+
+
+def compute_hessian(function: Callable[[np.ndarray], float], x: np.ndarray, steps: tuple[float, ...]) -> np.ndarray:
+    """Hessian of function at x by central finite differences, one step per coordinate."""
+
+    x = np.asarray(x, dtype=float)
+    n = len(x)
+
+    hessian = np.zeros((n, n))
+    shifts = np.diag(steps)
+
+    f_x = function(x)
+
+    for i in range(n):
+
+        e_i = shifts[i]
+        hessian[i, i] = (function(x + e_i) - 2 * f_x + function(x - e_i)) / steps[i]**2
+
+        for j in range(i + 1, n):
+
+            e_j = shifts[j]
+            hessian[i, j] = (function(x + e_i + e_j) - function(x + e_i - e_j) - function(x - e_i + e_j) + function(x - e_i - e_j)) / (4*steps[i]*steps[j])
+            hessian[j, i] = hessian[i, j]
+
+    return hessian
+
+
+def compute_confidence_intervals(estimates: np.ndarray, market_yields: pd.DataFrame, curve_parameters: pd.DataFrame, tenors: np.ndarray, dt: float, steps: tuple[float, ...], confidence: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """
+    Wald confidence intervals from the Hessian of the log-likelihood at the estimates.
+    Joint region for the 3 parameters, as in the paper. Returns (standard errors, lower bounds, upper bounds).
+    """
+
+    def log_likelihood(x: np.ndarray) -> float:
+        return compute_log_likelihood(a=x[0], vol=x[1], risk_price=x[2],
+                                      market_yields=market_yields, curve_parameters=curve_parameters,
+                                      tenors=tenors, dt=dt)
+
+    hessian = compute_hessian(function=log_likelihood, x=estimates, steps=steps)
+
+    if np.any(np.linalg.eigvalsh(-hessian) <= 0):
+        warnings.warn("The Hessian is not negative definite: the estimates may not be a maximum")
+
+    covariance = np.linalg.inv(-hessian)
+    std_errors = np.sqrt(np.diag(covariance))
+    multiplier = np.sqrt(chi2.ppf(confidence, df=3))
+    lower_bound, upper_bound = estimates - multiplier * std_errors, estimates + multiplier * std_errors
+
+    return std_errors, lower_bound, upper_bound

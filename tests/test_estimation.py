@@ -3,12 +3,14 @@ import pandas as pd
 import pytest
 
 from config import (HW_ECB_DIR, HW_ECB_FILES, HW_SEED, MLE_TENORS, MLE_START, MLE_END, MLE_DT, MLE_A0, MLE_VOL0,
-                    MLE_RISK_PRICE0, MLE_OPTIONS, MLE_SIM_A, MLE_SIM_VOL, MLE_SIM_RISK_PRICE, MLE_SIM_ERROR_STD, MLE_SIM_SEED)
+                    MLE_RISK_PRICE0, MLE_OPTIONS, MLE_SIM_A, MLE_SIM_VOL, MLE_SIM_RISK_PRICE, MLE_SIM_ERROR_STD, MLE_SIM_SEED,
+                    MLE_HESSIAN_STEPS, MLE_CONFIDENCE)
 from src.curves.load_parameters import load_ecb_history
 from src.curves.market_yields import compute_market_yields
 from src.curves.nss_curve import compute_forward, compute_zero_coupon_rate
 from src.estimation.estimation import (compute_b_tau, compute_a_tau, compute_short_rate_moments, compute_h_matrix,
-                                       compute_b_tilde, infer_short_rate, compute_log_likelihood, estimate_parameters)
+                                       compute_b_tilde, infer_short_rate, compute_log_likelihood, estimate_parameters,
+                                       compute_hessian, compute_confidence_intervals)
 from src.estimation.validation import simulate_market_yields
 from src.hull_white.hull_white import simulate_hull_white
 
@@ -164,3 +166,50 @@ def test_estimation_recovers_simulated_parameters(market_data, simulated_yields)
                                          dt=MLE_DT, initial_guess=(MLE_A0, MLE_VOL0, MLE_RISK_PRICE0), options=MLE_OPTIONS)
     assert a == pytest.approx(MLE_SIM_A, abs=0.05)
     assert vol == pytest.approx(MLE_SIM_VOL, rel=0.1)
+
+
+# ---------- Hessian and confidence intervals ---------- #
+
+def test_hessian_of_quadratic():
+    """The Hessian of a quadratic function is found exactly, wherever it is evaluated."""
+
+    def quadratic(x: np.ndarray) -> float:
+        return -x[0]**2 - 3 * x[0] * x[1] - 5 * x[1]**2 - x[2]**2
+
+    expected = np.array([[-2, -3, 0], [-3, -10, 0], [0, 0, -2]])
+    hessian = compute_hessian(function=quadratic, x=np.array([1.0, 2.0, 3.0]), steps=(1e-3, 1e-3, 1e-3))
+    assert np.allclose(hessian, expected, rtol=0, atol=1e-6)
+    assert np.allclose(hessian, hessian.T)
+
+
+@pytest.fixture(scope="module")
+def ecb_estimates(market_data) -> np.ndarray:
+    """Maximum likelihood estimates on the ECB data."""
+
+    market_yields, curve_parameters = market_data
+    estimates, _ = estimate_parameters(market_yields=market_yields, curve_parameters=curve_parameters, tenors=TENORS,
+                                       dt=MLE_DT, initial_guess=(MLE_A0, MLE_VOL0, MLE_RISK_PRICE0), options=MLE_OPTIONS)
+    return estimates
+
+
+def test_confidence_intervals_contain_estimates(market_data, ecb_estimates):
+    """Positive standard errors, and each interval contains its estimate."""
+
+    market_yields, curve_parameters = market_data
+    standard_errors, lower, upper = compute_confidence_intervals(estimates=ecb_estimates, market_yields=market_yields,
+                                                                 curve_parameters=curve_parameters, tenors=TENORS, dt=MLE_DT,
+                                                                 steps=MLE_HESSIAN_STEPS, confidence=MLE_CONFIDENCE)
+    assert np.all(standard_errors > 0)
+    assert np.all((lower < ecb_estimates) & (ecb_estimates < upper))
+
+
+def test_standard_errors_stable_in_steps(market_data, ecb_estimates):
+    """Doubling the finite difference steps barely changes the standard errors."""
+
+    market_yields, curve_parameters = market_data
+    standard_errors = [compute_confidence_intervals(estimates=ecb_estimates, market_yields=market_yields,
+                                                    curve_parameters=curve_parameters, tenors=TENORS, dt=MLE_DT,
+                                                    steps=tuple(factor * step for step in MLE_HESSIAN_STEPS),
+                                                    confidence=MLE_CONFIDENCE)[0]
+                       for factor in (1, 2)]
+    assert np.allclose(standard_errors[0], standard_errors[1], rtol=0.05)
