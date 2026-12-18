@@ -107,6 +107,31 @@ def compute_log_likelihood(a: float, vol: float, risk_price: float, market_yield
     return log_likelihood
 
 
+def infer_history(estimates: np.ndarray, market_yields: pd.DataFrame, curve_parameters: pd.DataFrame, tenors: np.ndarray, dt: float) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """
+    Short rate, its conditional mean and variance, and postcalibration errors of every day, at the estimates.
+    Returns (history, errors), both indexed by date (the first date is only used as the previous day).
+    """
+
+    a, vol, risk_price = estimates
+    yields_array = market_yields.to_numpy()
+    parameters_array = curve_parameters.to_numpy()
+    h_matrix = compute_h_matrix(b_tau=compute_b_tau(a=a, tenors=tenors))
+
+    rows, errors = [], []
+    for k in range(1, len(market_yields)):
+        parameters = tuple(parameters_array[k - 1])
+        a_tau = compute_a_tau(parameters=parameters, a=a, vol=vol, tenors=tenors, dt=dt)
+        r, epsilon = infer_short_rate(yields=yields_array[k], a_tau=a_tau, h_matrix=h_matrix)
+        mean, variance = compute_short_rate_moments(parameters=parameters, a=a, vol=vol, risk_price=risk_price, dt=dt)
+        rows.append((r, mean, variance))
+        errors.append(epsilon)
+
+    dates = market_yields.index[1:]
+    history = pd.DataFrame(rows, index=dates, columns=["short_rate", "mean", "variance"])
+    return history, pd.DataFrame(errors, index=dates, columns=list(tenors[:-1]))
+
+
 def estimate_parameters(market_yields: pd.DataFrame, curve_parameters: pd.DataFrame, tenors: np.ndarray, dt: float, initial_guess: tuple[float, float, float], options: dict) -> tuple[np.ndarray, float]:
     """
     Maximum likelihood estimates of (a, vol, risk_price) and the maximum log-likelihood.

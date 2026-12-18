@@ -5,37 +5,11 @@ import pandas as pd
 from matplotlib.ticker import PercentFormatter
 
 from config import MLE_TENORS, MLE_DT, MLE_RESULTS_DIR
-from src.estimation.estimation import (compute_b_tau, compute_a_tau, compute_short_rate_moments, compute_h_matrix,
-                                       infer_short_rate, compute_log_likelihood)
+from src.estimation.estimation import compute_log_likelihood, infer_history
 from src.utils.plots import finish_figure
 
 
 CHI2_95 = 1.92                        # Half the 95% chi-square quantile (1 dof): likelihood drop of a 95% interval
-
-
-def infer_history(estimates: np.ndarray, market_yields: pd.DataFrame, curve_parameters: pd.DataFrame, tenors: np.ndarray, dt: float) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """
-    Short rate, its conditional mean and variance, and postcalibration errors of every day, at the estimates.
-    Returns (history, errors), both indexed by date (the first date is only used as the previous day).
-    """
-
-    a, vol, risk_price = estimates
-    yields_array = market_yields.to_numpy()
-    parameters_array = curve_parameters.to_numpy()
-    h_matrix = compute_h_matrix(b_tau=compute_b_tau(a=a, tenors=tenors))
-
-    rows, errors = [], []
-    for k in range(1, len(market_yields)):
-        parameters = tuple(parameters_array[k - 1])
-        a_tau = compute_a_tau(parameters=parameters, a=a, vol=vol, tenors=tenors, dt=dt)
-        r, epsilon = infer_short_rate(yields=yields_array[k], a_tau=a_tau, h_matrix=h_matrix)
-        mean, variance = compute_short_rate_moments(parameters=parameters, a=a, vol=vol, risk_price=risk_price, dt=dt)
-        rows.append((r, mean, variance))
-        errors.append(epsilon)
-
-    dates = market_yields.index[1:]
-    history = pd.DataFrame(rows, index=dates, columns=["short_rate", "mean", "variance"])
-    return history, pd.DataFrame(errors, index=dates, columns=list(tenors[:-1]))
 
 
 def plot_short_rate(history: pd.DataFrame, market_yields: pd.DataFrame) -> None:
