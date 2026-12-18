@@ -80,10 +80,11 @@ HW_RESULTS_DIR = Path(__file__).parent / "results" / "hull_white"
 
 # Market data: rates in decimal
 
-MLE_TENORS = [0.25, 1, 2, 5, 10, 15]   # Tenors (years)
-MLE_START = "2024-12-09"                                 # First curve date (YYYY-MM-DD)
-MLE_END = HW_ECB_DATE                                    # Last curve date (YYYY-MM-DD)
-MLE_DT = 1 / 252                                         # Time step between two curves (years)
+MLE_TENORS = [0.25, 1, 2, 5, 10, 15]                             # Tenors (years)
+MLE_TENORS_FULL = [0.25, 0.5, 1, 2, 3, 4, 5, 6, 7, 10, 15]       # Tenors that make the error covariance nearly singular
+MLE_START = "2024-12-09"                                         # First curve date (YYYY-MM-DD)
+MLE_END = HW_ECB_DATE                                            # Last curve date (YYYY-MM-DD)
+MLE_DT = 1 / 252                                                 # Time step between two curves (years)
 
 # Optimisation (Nelder-Mead on log a, log vol, risk price)
 
@@ -116,5 +117,6 @@ MLE_RESULTS_DIR = Path(__file__).parent / "results" / "estimation"
 RUN_VASICEK = False                   # Vasicek figures
 RUN_HULL_WHITE = False                # Hull-White figures
 RUN_ESTIMATION = True                 # Maximum likelihood estimation
-RUN_VALIDATION = True                 # Estimation on simulated data (about 1-2 min)
+RUN_VALIDATION = True                 # Estimation on simulated data
+RUN_DIAGNOSTICS = True                # Conditioning of the error covariance (6 vs 11 tenors)
 SHOW_FIGURES = False                  # Open the figures (False: saved in results/ only)
