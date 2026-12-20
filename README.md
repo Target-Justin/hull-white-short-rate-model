@@ -14,6 +14,7 @@ It is the third step of a fixed income project, after the **bootstrap** of zero-
 - **The estimator recovers known parameters.** On 20 histories simulated with a = 0.1, σ = 0.5%, λ = 0.3, the mean of the estimates is 0.102, 0.500% and 0.25. λ has a dispersion of 0.57, of the same order as its standard error on the market data: it is poorly identified even on data that follow the model exactly.
 - **6 tenors, not 11.** The ECB curves have six parameters: with 11 tenors, the covariance of the errors has a condition number of 6.9·10¹¹ and the optimiser never converges; with 6 tenors, 9.7·10².
 - **The model explains part of the daily moves, mostly between 1 and 5 years.** The postcalibration errors have a standard deviation of 42% to 69% of that of the daily changes of the yields between 1 and 5 years, 83% at 10 years, and 97% at 3 months.
+- **The residuals are not Gaussian, but barely autocorrelated.** Their excess kurtosis ranges from 1.5 to 5.3, and the Jarque-Bera test rejects normality for every series.
 - **Hull-White fits the initial curve within the Monte Carlo noise**, once a first order discretisation bias of about 1.2 bp is removed.
 
 ![Log-likelihood profiles](results/estimation/likelihood_profile.png)
@@ -25,7 +26,7 @@ It is the third step of a fixed income project, after the **bootstrap** of zero-
 - [x] Maximum likelihood estimation of a, σ and λ following Kladívko and Rusý (2023), with Wald confidence intervals
 - [x] Validation of the estimator on simulated histories, conditioning of the error covariance
 - [x] Unit tests (pytest)
-- [ ] Residual diagnostics: normality and autocorrelation tests of the errors
+- [x] Residual diagnostics: normality and autocorrelation tests of the short rate residuals and of the errors
 
 ## Contents
 
@@ -131,6 +132,23 @@ The model explains most between 1 and 5 years, and almost nothing at 3 months.
 - **The inferred short rate is not a market rate.** It is the short rate that best explains the whole curve. It is up to about 25 bp above the 3-month yield in December 2024 and January 2025, follows it closely from April 2025 to February 2026, drops about 35 bp below it in March 2026, and then stays about 15 to 20 bp below it until December 2026.
 - **The standardized residuals of the short rate** have a mean of 0 and a standard deviation of 1, as they should, but their histogram is more peaked than a Gaussian, with heavier tails and one residual at about −6.7.
 
+### Residual diagnostics
+
+Under the model, the standardized residuals of the short rate and the postcalibration errors are Gaussian and have no autocorrelation. `run_diagnostics` tests both (Ljung-Box over 10 lags):
+
+| Series | Skewness | Excess kurtosis | Jarque-Bera p-value | Autocorrelation (lag 1) | Ljung-Box p-value |
+|---|---|---|---|---|---|
+| Short rate | −0.49 | 5.31 | 1·10⁻¹³⁴ | −0.10 | 0.12 |
+| Error 3 months | −0.32 | 1.55 | 1·10⁻¹³ | −0.13 | 0.047 |
+| Error 1 year | 0.41 | 2.56 | 4·10⁻³⁴ | −0.12 | 0.054 |
+| Error 2 years | 0.22 | 2.12 | 3·10⁻²² | −0.14 | 0.011 |
+| Error 5 years | 0.60 | 4.96 | 6·10⁻¹²¹ | −0.06 | 0.26 |
+| Error 10 years | 0.44 | 2.93 | 7·10⁻⁴⁴ | −0.03 | 0.52 |
+
+- **Normality is rejected for every series.** The problem is the tails, not the asymmetry: the excess kurtosis ranges from 1.5 to 5.3, the skewness stays between −0.5 and 0.6.
+- **The autocorrelation is small**: slightly negative at lag 1 for every series (−0.03 to −0.14). The Ljung-Box test does not reject the absence of autocorrelation at 5% for the short rate and the 1, 5 and 10-year errors, and rejects it for the 3-month and 2-year errors.
+- With heavy tails, the Gaussian likelihood is a quasi-likelihood: the confidence intervals from the Hessian may be too narrow.
+
 ### The estimator recovers the true parameters
 
 ![Validation on simulated data](results/estimation/validation.png)
@@ -199,11 +217,11 @@ Each folder separates the computation from the figures; what the models share is
 
 ## Usage
 
-Requirements: Python 3.10+, numpy, pandas, scipy, matplotlib, and pytest for the tests.
+Requirements: Python 3.10+, numpy, pandas, scipy, statsmodels, matplotlib, and pytest for the tests.
 
 ```bash
 python main.py   # the parts selected in config.py, figures saved in results/
-pytest           # 55 tests
+pytest           # 62 tests
 ```
 
 `main.py` runs the parts switched on by `RUN_VASICEK`, `RUN_HULL_WHITE`, `RUN_ESTIMATION`, `RUN_VALIDATION` and `RUN_DIAGNOSTICS` in `config.py`. The Hull-White figures take about one minute and the validation about one to two minutes; the other parts a few seconds each. `SHOW_FIGURES` chooses whether the figures are displayed or only saved. With the estimation, the validation and the diagnostics switched on (the default), the output is:
@@ -244,11 +262,22 @@ Tenor      Error std    Daily change std     Ratio
 2            2.08 bp             3.87 bp      0.54
 5            2.76 bp             4.00 bp      0.69
 10           3.06 bp             3.68 bp      0.83
+
+=== Residual diagnostics ===
+Under the model, each series is Gaussian and has no autocorrelation (Ljung-Box over 10 lags)
+
+Series        Skewness  Excess kurtosis  JB p-value  Autocorr(1)  LB p-value
+Short rate       -0.49             5.31    1.0e-134        -0.10     1.2e-01
+Error 0.25       -0.32             1.55     1.0e-13        -0.13     4.7e-02
+Error 1           0.41             2.56     4.3e-34        -0.12     5.4e-02
+Error 2           0.22             2.12     2.5e-22        -0.14     1.1e-02
+Error 5           0.60             4.96    6.4e-121        -0.06     2.6e-01
+Error 10          0.44             2.93     7.1e-44        -0.03     5.2e-01
 ```
 
 The repository runs as is on the ECB curve. To use the €STR OIS curve, copy the parameters file produced by the NSS project (`results/ois/ois_parameters_all.csv`) into `data/` and set `HW_SOURCE = "ois"` in `config.py`. Without this file, the 3 tests of the OIS loader are skipped.
 
-The tests check the formulas against closed forms, finite differences or numerical integration, the Monte Carlo pricer and the Euler scheme, the building blocks of the likelihood, the recovery of known parameters on simulated data, the Hessian and the confidence intervals, and the diagnostics on errors with a known covariance.
+The tests check the formulas against closed forms, finite differences or numerical integration, the Monte Carlo pricer and the Euler scheme, the building blocks of the likelihood, the recovery of known parameters on simulated data, the Hessian and the confidence intervals, and the diagnostics on errors with a known covariance and on series with known tails and autocorrelation.
 
 ## References
 
