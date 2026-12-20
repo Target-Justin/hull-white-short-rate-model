@@ -10,7 +10,7 @@ from src.curves.market_yields import compute_market_yields
 from src.curves.nss_curve import compute_forward, compute_zero_coupon_rate
 from src.estimation.estimation import (compute_b_tau, compute_a_tau, compute_short_rate_moments, compute_h_matrix,
                                        compute_b_tilde, infer_short_rate, compute_log_likelihood, estimate_parameters,
-                                       compute_hessian, compute_confidence_intervals)
+                                       compute_hessian, compute_confidence_intervals, compute_standardized_residuals)
 from src.estimation.validation import simulate_market_yields
 from src.hull_white.hull_white import simulate_hull_white
 
@@ -213,3 +213,13 @@ def test_standard_errors_stable_in_steps(market_data, ecb_estimates):
                                                     confidence=MLE_CONFIDENCE)[0]
                        for factor in (1, 2)]
     assert np.allclose(standard_errors[0], standard_errors[1], rtol=0.05)
+
+
+def test_standardized_residuals():
+    """(short rate - mean) / sqrt(variance), day by day."""
+
+    history = pd.DataFrame({"short_rate": [0.03, 0.01], "mean": [0.02, 0.02], "variance": [1e-4, 4e-4]})
+
+    residuals = compute_standardized_residuals(history=history)
+
+    assert np.allclose(residuals, [1.0, -0.5])

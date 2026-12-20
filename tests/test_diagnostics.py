@@ -6,7 +6,8 @@ from config import HW_ECB_DIR, HW_ECB_FILES, MLE_START, MLE_END, MLE_DT
 from src.curves.load_parameters import load_ecb_history
 from src.curves.market_yields import compute_market_yields
 from src.estimation.estimation import infer_history
-from src.estimation.diagnostics import compute_covariance_diagnostics, compute_error_diagnostics, compare_errors_to_daily_changes
+from src.estimation.diagnostics import (compute_covariance_diagnostics, compute_error_diagnostics, compare_errors_to_daily_changes,
+                                       compute_residual_statistics)
 
 
 ESTIMATES = np.array([0.1401, 0.00463, 0.0418])
@@ -118,3 +119,43 @@ def test_ratio_below_one_on_ecb_curves():
     assert errors.index.equals(market_yields.diff().dropna().index)
     assert (ratio["ratio"] > 0).all()
     assert (ratio["ratio"] < 1).all()
+
+
+def test_white_noise_statistics():
+    """Gaussian white noise: no skewness, no excess kurtosis, no autocorrelation, and no test rejects."""
+
+    rng = np.random.default_rng(0)
+
+    stats = compute_residual_statistics(series=pd.Series(rng.normal(0, 1, 5_000)), lags=10)
+
+    assert abs(stats["skewness"]) < 0.1
+    assert abs(stats["excess_kurtosis"]) < 0.2
+    assert abs(stats["autocorrelation"]) < 0.05
+    assert stats["jarque_bera_pvalue"] > 0.01
+    assert stats["ljung_box_pvalue"] > 0.01
+
+
+def test_heavy_tails_rejected_by_jarque_bera():
+    """Student with 3 degrees of freedom: large excess kurtosis, normality rejected."""
+
+    rng = np.random.default_rng(0)
+
+    stats = compute_residual_statistics(series=pd.Series(rng.standard_t(3, 5_000)), lags=10)
+
+    assert stats["excess_kurtosis"] > 2
+    assert stats["jarque_bera_pvalue"] < 1e-6
+
+
+def test_autocorrelation_rejected_by_ljung_box():
+    """AR(1) with coefficient 0.5: lag-1 autocorrelation near 0.5, no autocorrelation rejected."""
+
+    rng = np.random.default_rng(0)
+    noise = rng.normal(0, 1, 5_000)
+    values = np.zeros(5_000)
+    for t in range(1, 5_000):
+        values[t] = 0.5 * values[t - 1] + noise[t]
+
+    stats = compute_residual_statistics(series=pd.Series(values), lags=10)
+
+    assert stats["autocorrelation"] == pytest.approx(0.5, abs=0.05)
+    assert stats["ljung_box_pvalue"] < 1e-6

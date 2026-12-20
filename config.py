@@ -107,6 +107,10 @@ MLE_SIM_ERROR_STD = 2e-4              # Error std (2 bp)
 MLE_SIM_SEED = 123
 MLE_SIM_N_SEEDS = 20                  # Simulated histories
 
+# Residual diagnostics
+
+MLE_LJUNG_BOX_LAGS = 10               # Lags of the Ljung-Box test
+
 # Output folder for figures
 
 MLE_RESULTS_DIR = Path(__file__).parent / "results" / "estimation"
@@ -118,5 +122,5 @@ RUN_VASICEK = False                   # Vasicek figures
 RUN_HULL_WHITE = False                # Hull-White figures
 RUN_ESTIMATION = True                 # Maximum likelihood estimation
 RUN_VALIDATION = True                 # Estimation on simulated data
-RUN_DIAGNOSTICS = True                # Conditioning of the error covariance (6 vs 11 tenors)
+RUN_DIAGNOSTICS = True                # Conditioning, errors vs daily changes, residual tests
 SHOW_FIGURES = False                  # Open the figures (False: saved in results/ only)

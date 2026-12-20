@@ -132,6 +132,12 @@ def infer_history(estimates: np.ndarray, market_yields: pd.DataFrame, curve_para
     return history, pd.DataFrame(errors, index=dates, columns=list(tenors[:-1]))
 
 
+def compute_standardized_residuals(history: pd.DataFrame) -> pd.Series:
+    """Short rate minus its conditional mean, divided by its conditional standard deviation."""
+
+    return (history["short_rate"] - history["mean"]) / np.sqrt(history["variance"])
+
+
 def estimate_parameters(market_yields: pd.DataFrame, curve_parameters: pd.DataFrame, tenors: np.ndarray, dt: float, initial_guess: tuple[float, float, float], options: dict) -> tuple[np.ndarray, float]:
     """
     Maximum likelihood estimates of (a, vol, risk_price) and the maximum log-likelihood.

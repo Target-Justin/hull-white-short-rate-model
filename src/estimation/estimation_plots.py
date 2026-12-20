@@ -5,7 +5,7 @@ import pandas as pd
 from matplotlib.ticker import PercentFormatter
 
 from config import MLE_TENORS, MLE_DT, MLE_RESULTS_DIR
-from src.estimation.estimation import compute_log_likelihood, infer_history
+from src.estimation.estimation import compute_log_likelihood, infer_history, compute_standardized_residuals
 from src.utils.plots import finish_figure
 
 
@@ -15,7 +15,7 @@ CHI2_95 = 1.92                        # Half the 95% chi-square quantile (1 dof)
 def plot_short_rate(history: pd.DataFrame, market_yields: pd.DataFrame) -> None:
     """Inferred short rate against the shortest market yield, and its standardized residuals."""
 
-    residuals = (history["short_rate"] - history["mean"]) / np.sqrt(history["variance"])
+    residuals = compute_standardized_residuals(history=history)
 
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.5), constrained_layout=True)
 

@@ -1,6 +1,10 @@
 import numpy as np
 import pandas as pd
 
+from scipy.stats import jarque_bera, kurtosis, skew
+from statsmodels.stats.diagnostic import acorr_ljungbox
+from statsmodels.tsa.stattools import acf
+
 from src.estimation.estimation import infer_history
 
 
@@ -37,3 +41,16 @@ def compare_errors_to_daily_changes(errors: pd.DataFrame, market_yields: pd.Data
     ratio = error_std / change_std
 
     return pd.DataFrame({"error_std": error_std, "change_std": change_std, "ratio": ratio})
+
+
+def compute_residual_statistics(series: pd.Series, lags: int) -> dict:
+    """Skewness, excess kurtosis, Jarque-Bera p-value, lag-1 autocorrelation and Ljung-Box p-value of a series."""
+
+    values = series.to_numpy()
+    ljung_box = acorr_ljungbox(values, lags=[lags])
+
+    return {"skewness": skew(values),
+            "excess_kurtosis": kurtosis(values),
+            "jarque_bera_pvalue": jarque_bera(values).pvalue,
+            "autocorrelation": acf(values, nlags=1)[1],
+            "ljung_box_pvalue": ljung_box["lb_pvalue"].iloc[0]}
