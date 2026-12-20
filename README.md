@@ -1,179 +1,232 @@
 # hull-white-short-rate-model
 
-Simulation of the Vasicek and Hull-White short rate models, and Hull-White fitted to real yield curves: the public ECB AAA euro area curve (default) and a €STR OIS curve (Bloomberg data).
+Maximum likelihood estimation of the Hull-White short rate model on two years of daily ECB curves, built on a simulation of the Vasicek and Hull-White models fitted to real yield curves (the public ECB AAA euro area curve by default, and a €STR OIS curve from Bloomberg data).
 
-**The question: can a one-factor short rate model reproduce today's yield curve exactly, and what does it take?** Vasicek cannot: with a constant long-term mean, the curve it produces is fixed by its three parameters. Hull-White replaces the constant by a time-dependent drift θ(t), deduced from the initial curve, and then reproduces it for any mean reversion speed and volatility. This repository checks both statements numerically, by Monte Carlo.
+**The question: if Hull-White fits today's yield curve for any mean reversion speed a and volatility σ, what fixes them?** Not today's curve, but the way the curve moves from one day to the next. Following Kladívko and Rusý (2023), a, σ and the market price of risk λ are estimated by maximum likelihood on two years of daily ECB AAA curves, with confidence intervals, a validation on simulated data, and a diagnostic of why the estimation only converges with 6 tenors.
 
-It is the third step of a fixed income project:
+Before that, the repository builds the model: Vasicek, whose curve is fixed by its parameters, then Hull-White, whose time-dependent drift θ(t) fits the initial curve by construction. The fit is checked by Monte Carlo, separating the Monte Carlo noise from the discretisation bias of the Euler scheme.
 
-1. **Bootstrap** of zero-coupon rates from French OATs and from €STR / SOFR OIS swaps (Bloomberg data).
-2. **Nelson-Siegel-Svensson calibration** of these curves ([nelson-siegel-svensson-oat-calibration](https://github.com/Target-Justin/nelson-siegel-svensson-oat-calibration)).
-3. **Hull-White** fitted to an NSS curve (this repository).
+It is the third step of a fixed income project, after the **bootstrap** of zero-coupon rates from French OATs and €STR / SOFR OIS swaps, and their **Nelson-Siegel-Svensson calibration** ([nelson-siegel-svensson-oat-calibration](https://github.com/Target-Justin/nelson-siegel-svensson-oat-calibration)).
+
+## Key results
+
+- **a and σ are well identified, λ is not.** On 510 daily ECB AAA curves (December 2024 to December 2026): a = 0.140 [0.093, 0.187], σ = 0.463% [0.422%, 0.503%], λ = 0.04 [−1.93, 2.01] (95% joint intervals).
+- **The estimator recovers known parameters.** On 20 histories simulated with a = 0.1, σ = 0.5%, λ = 0.3, the mean of the estimates is 0.102, 0.500% and 0.25. λ has a dispersion of 0.57, of the same order as its standard error on the market data: it is poorly identified even on data that follow the model exactly.
+- **6 tenors, not 11.** The ECB curves have six parameters: with 11 tenors, the covariance of the errors has a condition number of 6.9·10¹¹ and the optimiser never converges; with 6 tenors, 9.7·10².
+- **The model leaves 1.2 to 3.1 bp unexplained** each day depending on the tenor: the postcalibration errors.
+- **Hull-White fits the initial curve within the Monte Carlo noise**, once a first order discretisation bias of about 1.2 bp is removed.
+
+![Log-likelihood profiles](results/estimation/likelihood_profile.png)
 
 ## Status
 
-This repository is in progress: the Hull-White model is fitted to a market curve and validated, and the estimation of its parameters is the next step.
-
-- [x] Vasicek: simulation, sensitivity to a and σ, moments and zero-coupon prices against closed forms
-- [x] Hull-White: θ(t) from an NSS curve, Monte Carlo fit of the initial curve for several a and σ, noise vs discretisation bias over 50 seeds
+- [x] Vasicek and Hull-White: simulation, closed forms, Monte Carlo fit of the initial curve, noise vs discretisation bias
+- [x] Public data: daily Svensson parameters of the ECB AAA euro area yield curve, September 2004 to December 2026 (default data, no Bloomberg data needed)
+- [x] Maximum likelihood estimation of a, σ and λ following Kladívko and Rusý (2023), with Wald confidence intervals
+- [x] Validation of the estimator on simulated histories, conditioning of the error covariance
 - [x] Unit tests (pytest)
-- [x] Public data: daily Svensson parameters of the ECB AAA euro area yield curve, September 2004 to December 2026
-- [x] ECB curves as the default data, so that the repository runs without Bloomberg data
-- [ ] Maximum likelihood estimation of a and σ (and of the market price of risk λ) on a history of curves, following Kladívko and Rusý (2023), with confidence intervals and residual diagnostics
+- [ ] Residual diagnostics: normality and autocorrelation tests of the errors
 
 ## Contents
 
-- [Vasicek](#vasicek)
-- [Hull-White](#hull-white)
+- [Model](#model)
+- [Maximum likelihood estimation](#maximum-likelihood-estimation)
 - [Results](#results)
 - [Conventions](#conventions)
 - [Project structure](#project-structure)
 - [Usage](#usage)
 - [References](#references)
 
-## Vasicek
+The derivations and the details of the simulation part are in [docs/theory.md](docs/theory.md).
 
-The short rate follows
+## Model
 
-$$dr_t = a\,(b - r_t)\,dt + \sigma\,dW_t$$
+**Vasicek**, $dr_t = a\,(b - r_t)\,dt + \sigma\,dW_t$, is simulated with an Euler scheme and checked against its closed forms (moments, zero-coupon prices). Its curve is set by its parameters: it cannot reproduce a market curve.
 
-with a the mean reversion speed, b the long-term mean and σ the volatility. It is simulated with an Euler scheme:
-
-$$r_{k} = r_{k-1} + a\,(b - r_{k-1})\,\Delta t + \sigma\sqrt{\Delta t}\;Z_k, \qquad Z_k \sim \mathcal{N}(0,1)$$
-
-Three checks are run against closed forms:
-
-- **Sensitivity to a and σ**: the higher a, the faster the paths are pulled back to b and the narrower their dispersion; σ widens the dispersion.
-- **Moments**: the empirical mean and variance of r(t) over 10,000 paths stay within the Monte Carlo bands of the closed forms $E[r_t] = b + (r_0 - b)\,e^{-at}$ and $\mathrm{Var}[r_t] = \frac{\sigma^2}{2a}(1 - e^{-2at})$.
-- **Zero-coupon curve**: the Monte Carlo price $P(0,T) = E\big[e^{-\int_0^T r_s ds}\big]$ matches the closed form $P(0,T) = e^{A(T) - B(T)\,r_0}$.
-
-The last figure also shows the limit of the model: the Vasicek curve goes from r0 towards the long-term rate $b - \frac{\sigma^2}{2a^2}$, with a shape entirely set by four parameters. It cannot reproduce an arbitrary market curve, with humps at given maturities.
-
-## Hull-White
-
-Hull-White makes the drift time-dependent:
-
-$$dr_t = \big(\theta(t) - a\,r_t\big)\,dt + \sigma\,dW_t$$
-
-θ(t) is chosen so that the model reproduces the initial zero-coupon curve:
+**Hull-White** makes the drift time-dependent, $dr_t = \big(\theta(t) - a\,r_t\big)\,dt + \sigma\,dW_t$, with θ(t) deduced from the forward rates $f^M(0,t)$ of the initial curve:
 
 $$\theta(t) = \frac{\partial f^M(0,t)}{\partial t} + a\,f^M(0,t) + \frac{\sigma^2}{2a}\left(1 - e^{-2at}\right)$$
 
-where $f^M(0,t)$ is the instantaneous forward rate of the market curve. The simulation starts at $r_0 = f^M(0,0)$: the initial short rate is not a parameter, it comes from the curve.
+The initial curve is a Nelson-Siegel-Svensson curve, whose forward rate and its derivative are in closed form. Two sources, chosen with `HW_SOURCE` in `config.py`:
 
-### Initial curve
+- **ECB AAA euro area curve (default, public data)**: the Svensson parameters published every business day by the ECB, stored in `data/ecb/`. The date is set by `HW_ECB_DATE`.
+- **€STR OIS curve (Bloomberg data, not versioned)**: the €STR curve of 2 October 2026, bootstrapped and calibrated in the previous project.
 
-The initial curve is an NSS curve. The NSS form gives the forward rate and its derivative in closed form, with $u_1 = t/\lambda_1$ and $u_2 = t/\lambda_2$:
+## Maximum likelihood estimation
 
-$$f(0,t) = \beta_1 + \beta_2\,e^{-u_1} + \beta_3\,u_1 e^{-u_1} + \beta_4\,u_2 e^{-u_2}$$
+A single curve says nothing about a and σ, since θ(t) makes Hull-White reproduce it whatever their values. Their information lies in the **dynamics**: how much the curve moves from one day to the next (σ), and how a move of the short end spreads to the long end (a).
 
-$$\frac{\partial f(0,t)}{\partial t} = -\frac{\beta_2}{\lambda_1}e^{-u_1} + \frac{\beta_3}{\lambda_1}(1-u_1)\,e^{-u_1} + \frac{\beta_4}{\lambda_2}(1-u_2)\,e^{-u_2}$$
+### The model under the historical measure
 
-Both follow from $f(0,t) = \frac{\partial}{\partial t}\big[t\,y(t)\big]$, y being the NSS zero-coupon rate: the NSS zero-coupon rate is the average of the forward rate between 0 and t.
+θ(t) is defined under the risk-neutral measure Q, where bonds are priced, but the curves are observed under the historical measure P. With a constant market price of risk λ, Girsanov's theorem shifts the drift by λσ:
 
-Two sources are available, chosen with `HW_SOURCE` in `config.py`:
+$$dr_t = \big(\theta(t) + \lambda\sigma - a\,r_t\big)\,dt + \sigma\,dW^P_t$$
 
-- **ECB AAA euro area curve (default, public data).** The ECB publishes every business day the Svensson parameters of the yield curve of AAA-rated euro area central government bonds. The six daily series (β0 to β3, τ1, τ2) are stored in `data/ecb/` and renamed to the notation above when loaded: the ECB β0 to β3 become β1 to β4, τ1 and τ2 become λ1 and λ2. The date is set by `HW_ECB_DATE` (9 December 2026 by default). There is no curve on weekends and TARGET holidays: these dates are rejected with an explicit error.
-- **€STR OIS curve (Bloomberg data, not versioned).** The €STR OIS curve of 2 October 2026, bootstrapped from Bloomberg swap quotes and calibrated with a Nelson-Siegel-Svensson model (weighted, two-step method) in the previous project. The curve, the date, the model, the weighting and the calibration method are chosen in `config.py`. Only NSS calibrations can be used: an NS calibration has no second hump, and is rejected with an explicit error.
+### One day of data
+
+The model is **recalibrated every day on the previous day's curve**: θ(t) comes from yesterday's NSS curve, and the model is asked to explain today's curve. Over a step Δt:
+
+- **The short rate** is Gaussian, with a mean and a variance in closed form, as for Vasicek.
+- **The zero-coupon yields** are affine in the short rate: $y(\tau) = A_\tau + B_\tau\,r$, with $B_\tau = \frac{1 - e^{-a\tau}}{a\tau}$ and $A_\tau$ set by yesterday's curve. Today's τ-year yield is yesterday's forward rate for the same period, plus $B_\tau$ times the surprise on the short rate (plus a small σ² term).
+
+With n tenors, one short rate cannot explain n yields exactly. The model adds **n − 1 errors**, Gaussian with a covariance matrix Σ: each day, the n yields are a linear transformation of (r, ε), which gives both the short rate implied by the whole curve and the errors. The likelihood of a day is the transition density of the short rate times the density of the errors, times the Jacobian of this change of variables.
+
+### Likelihood and optimisation
+
+- **Profile likelihood.** For given (a, σ, λ), the maximum likelihood estimate of Σ is the empirical covariance of the errors, $\hat\Sigma = \varepsilon^\top\varepsilon / (K - 1)$ over the K − 1 days. Plugging it back leaves a function of three parameters only.
+- **Optimiser.** Nelder-Mead on (log a, log σ, λ), which keeps a and σ positive without bounds.
+- **Confidence intervals.** Wald intervals from the Hessian of the log-likelihood at the estimates (central finite differences). As in the paper, they are the projections of the **joint** 95% region of the three parameters: the multiplier is $\sqrt{\chi^2_3(0.95)} \approx 2.80$ standard errors instead of 1.96.
+
+### Six tenors, not eleven
+
+The paper uses 13 tenors, from 1 month to 30 years. Here, the yields are taken from the ECB Svensson curves, which have **six parameters**: the yields of a same day are set by six numbers and cannot move independently, so with 11 tenors the 10 errors are almost collinear. Their covariance matrix is then nearly singular: the log-likelihood becomes numerically noisy, and Nelder-Mead never converged. With **6 tenors (3 months, 1, 2, 5, 10 and 15 years)**, the optimiser converges. This was found by debugging an estimation that never stopped.
+
+`run_diagnostics` measures it, at the estimates obtained with the 6 tenors, against the 11 tenors 0.25, 0.5, 1, 2, 3, 4, 5, 6, 7, 10 and 15 years:
+
+| Tenors | Condition number of Σ̂ | Smallest direction |
+|---|---|---|
+| 6 | 9.7·10² | 1.5·10⁻¹ bp |
+| 11 | 6.9·10¹¹ | 7.0·10⁻⁶ bp |
+
+The condition number is the ratio of the largest to the smallest eigenvalue of Σ̂, and the smallest direction the standard deviation of the errors along the eigenvector of the smallest eigenvalue. With the 11 tenors, there is a combination of the errors that almost never moves: the log-determinant of Σ̂ in the likelihood depends on an eigenvalue of the order of the rounding errors.
+
+### Validation on simulated data
+
+Before reading the estimates on market data, the estimator is checked on data where the true parameters are known. 20 histories of yields are simulated **exactly from the model** (a = 0.1, σ = 0.5%, λ = 0.3, errors of 2 bp), on the same dates and from the same previous-day ECB curves as the real data, then estimated like the market data.
 
 ## Results
 
-The figures below use the ECB AAA curve of 9 December 2026. The same figures on the €STR curve are generated by `main.py` with `HW_SOURCE = "ois"`, but not versioned, as the curve is derived from Bloomberg data. Both curves give gaps of the same order (results on the €STR curve in brackets).
+### Estimation on the ECB curves
+
+510 daily ECB AAA curves, from 9 December 2024 to 9 December 2026, 6 tenors (3 months to 15 years):
+
+| Parameter | Estimate | Standard error | 95% joint interval |
+|---|---|---|---|
+| a | 0.140 | 0.017 | [0.093, 0.187] |
+| σ | 0.463% | 0.015% | [0.422%, 0.503%] |
+| λ | 0.04 | 0.70 | [−1.93, 2.01] |
+
+- **a and σ are well identified.** The log-likelihood is clearly peaked in both (figure above).
+- **λ is not.** Its interval contains 0 and spans about four units, as in the paper.
+- The profiles are slices of the log-likelihood (one parameter varies, the two others stay at their estimates), close to parabolas, which supports Wald intervals here. Their red line at −1.92 is the one-parameter 95% threshold: the intervals it gives, about [0.11, 0.175] for a, [0.44%, 0.49%] for σ and [−1.35, 1.45] for λ, are narrower than the joint intervals of the table.
+
+![Hull-White postcalibration errors](results/estimation/errors.png)
+
+The errors, the part of today's curve that the model does not explain from yesterday's, have a standard deviation of **1.2 to 3.1 bp** depending on the tenor: about 2.5 bp at 3 months, 1.2 bp at 1 year, 2.1 bp at 2 years, 2.8 bp at 5 years and 3.1 bp at 10 years. They stay within about ±10 bp, except in early March 2025, when they reach about 20 bp at 5 and 10 years.
+
+![Inferred short rate](results/estimation/short_rate.png)
+
+- **The inferred short rate is not a market rate.** It is the short rate that best explains the whole curve. It is up to about 25 bp above the 3-month yield in December 2024 and January 2025, follows it closely from April 2025 to February 2026, drops about 35 bp below it in March 2026, and then stays about 15 to 20 bp below it until December 2026.
+- **The standardized residuals of the short rate** have a mean of 0 and a standard deviation of 1, as they should, but their histogram is more peaked than a Gaussian, with heavier tails and one residual at about −6.7.
+
+### The estimator recovers the true parameters
+
+![Validation on simulated data](results/estimation/validation.png)
+
+| Parameter | True value | Mean of 20 estimates | Standard deviation |
+|---|---|---|---|
+| a | 0.1 | 0.102 | 0.0055 |
+| σ | 0.50% | 0.500% | 0.011% |
+| λ | 0.3 | 0.25 | 0.57 |
+
+- **No visible bias**: for each parameter, the gap between the mean of the estimates and the true value is small compared with the dispersion of the estimates. The 20 estimates of a range from about 0.095 to 0.113, those of σ from about 0.48% to 0.53%, and those of λ from about −1 to 1.3.
+- **The precision matches the real data**: the dispersion of λ over the simulations (0.57) is of the same order as its standard error on the market data (0.70).
+- The standard error of a on the market data (0.017) is larger than its dispersion on simulated data (0.0055).
+
+### Comparison with the paper
+
+The paper estimates the model on Euribor and swap rates from September 2017 to August 2019 (13 tenors, bootstrapped with natural cubic splines) and finds a = 0.050 [0.015, 0.093], σ = 0.107% [0.098, 0.117] and λ = −0.28 [−2.14, 1.53]. The estimates here differ, but so do the data: government AAA curves instead of interbank rates, six Svensson parameters instead of splines, 6 tenors instead of 13, and 2024-2026 instead of 2017-2019. What both estimations share is the poorly identified λ.
 
 ### Hull-White fits the initial curve
 
-![Hull-White zero-coupon curve](results/hull_white/zero_coupon_curve_ecb.png)
-
-With a = 0.1, σ = 1%, 10,000 paths and Δt = 0.02 (50 steps per year), the Monte Carlo zero-coupon curve (one seed) stays within **−1.1 and +1.4 bp** of the initial NSS curve from 0 to 30 years (€STR: −1.2 and +1.1 bp), inside the band of ±2 Monte Carlo standard errors (about ±2.8 bp at long maturities).
-
-### For any a and σ
-
-![Hull-White robustness](results/hull_white/zero_coupon_robustness_ecb.png)
-
-The same check for a ∈ {0.05, 0.1, 0.5} and σ ∈ {0.5%, 1%, 2%} gives gaps between **−3.2 and +1.6 bp** for the nine pairs (€STR: −3.3 and +1.4 bp). The gap grows with σ (noisier Monte Carlo) and shrinks with a (less dispersed paths), but θ(t) absorbs both parameters: the curve is always recovered.
-
-At σ = 0.5%, the gap slightly exceeds the ±2 SE band between about 0.2 and 5 years (by at most 0.5 bp): the Monte Carlo noise is so small there that the discretisation bias becomes visible. The next figure measures it.
-
-### Monte Carlo noise vs discretisation bias
-
-The figures above rely on a single seed: one realisation of the Monte Carlo noise, the same for every (a, σ). To separate this noise from a systematic error, the gap to the NSS curve is averaged over **50 seeds** (a = 0.1, σ = 1%, 10,000 paths each) and compared to the **discretisation bias**, measured with σ = 0: the model is then deterministic, its exact solution is r(t) = f(0, t), and the whole gap comes from the Euler scheme and the trapezoidal rule.
+The fit is checked by Monte Carlo on the ECB curve of 9 December 2026 (10,000 paths, 50 steps per year). The gap to the NSS curve is averaged over **50 seeds** and compared to the **discretisation bias**, measured with σ = 0, where the model is deterministic and the whole gap comes from the Euler scheme.
 
 ![Hull-White noise vs bias](results/hull_white/zero_coupon_seeds_ecb.png)
 
-- **The Monte Carlo has a small systematic bias**, peaking at about +1.2 bp around 3 years and still about +0.6 bp at 30 years (€STR: +0.95 bp around 3-4 years, +0.5 bp at 30 years), significant over 50 seeds. It follows the discretisation bias at every maturity.
-- **Once the discretisation bias is removed, no bias is left**: the corrected gap stays between −0.13 and +0.16 bp (€STR: −0.13 and +0.17 bp), within its ±2 standard errors band of the mean (about ±0.46 bp).
-- **The discretisation bias is first order**: with σ = 0, the gap between r(t) and f(0, t) is 1.5 bp with 50 steps per year (€STR: 1.2 bp), and is halved each time the time step is halved. It is larger on the ECB curve, whose forward rate is steeper at the short end (λ1 ≈ 0.94 year).
-- **The Monte Carlo standard error is correctly estimated**: the dispersion of the gap across seeds is within about 10% of the standard error computed for a single seed by the delta method.
+- **The Monte Carlo has a small systematic bias**, peaking at about +1.2 bp around 3 years, which follows the discretisation bias at every maturity.
+- **Once the discretisation bias is removed, no bias is left**: the corrected gap stays between −0.13 and +0.16 bp, within its ±2 standard errors band of the mean (about ±0.46 bp).
+- **The discretisation bias is first order**: it is halved each time the time step is halved.
 
-Subtracting the σ = 0 bias is an approximation: the Euler scheme is linear in r, so the mean of the paths follows the same recursion as the deterministic path, but θ(t) depends on σ and the zero-coupon price is a mean of exponentials. The corrected gap shows that what is left is below the Monte Carlo noise.
-
-### What Hull-White does not do
-
-- **It reproduces the NSS curve, not the market prices.** Both initial curves are NSS fits: the ECB curve is itself a Svensson fit to AAA government bond yields, and on 2 October 2026 the €STR NSS fit is up to 7 bp away from the bootstrapped €STR rates, at the short end. These gaps come from the NSS calibration, not from Hull-White.
-- **The mean of r(t) is not the forward curve.** Under the risk-neutral measure, $E[r_t]$ exceeds $f(0,t)$ by a convexity term $\frac{\sigma^2}{2a^2}(1 - e^{-at})^2$. The model reproduces bond prices, not the forward rates as forecasts of the short rate.
+The fit for a single seed and for nine (a, σ) pairs, and the same checks on the €STR curve, are in [docs/theory.md](docs/theory.md).
 
 ## Conventions
 
-- **Rates** are continuously compounded and in decimal (0.03 = 3%). The NSS betas are stored in % in the data files (ECB series and NSS parameters file) and converted when loaded; the lambdas are in years.
-- **Time** is in years, with a convention that depends on the source:
-  - **ECB curve**: t is the maturity in years from the curve date, as published by the ECB. a and σ are expressed per year.
-  - **€STR OIS curve**: t is an **ACT/360 year fraction from the settlement date** (T+2), as in the bootstrap: t = 0 is the settlement date, not the evaluation date. a and σ are therefore expressed per ACT/360 year.
-- **Initial short rate**: $r_0 = f(0,0) = \beta_1 + \beta_2$. On the ECB curve, which is fitted to bonds with a residual maturity of 3 months or more, it is an extrapolation of the curve to t = 0, not an observed rate.
-- **ECB parameters**: the curve is stable from day to day, but the individual parameters are not always: when λ1 and λ2 are close, the two humps offset each other and β3, β4 can take large values of opposite signs (β3 up to about 37% over 2004-2026). The parameters are used together, to build the curve, and are not interpreted one by one. λ1 is not always smaller than λ2.
-- The zero-coupon rate $-\ln P(0,t)/t$ is undefined at t = 0, which is excluded from every curve.
-- Monte Carlo: the integral of r is computed with the trapezoidal rule; the standard error of a rate is approximated by $SE(P)/(P\,t)$ (delta method).
+- **Rates** are continuously compounded and in decimal (0.03 = 3%).
+- **Time** is in years: the maturity from the curve date on the ECB curve, an ACT/360 year fraction from the settlement date on the €STR curve.
+- **Estimation time step**: two consecutive ECB curves are one business day apart, and Δt = 1/252 year whatever the calendar gap. a and σ are therefore expressed per year of 252 business days.
+- **Initial short rate**: $r_0 = f(0,0)$. On the ECB curve, it is an extrapolation of the curve to t = 0, not an observed rate.
+
+The other conventions (units of the data files, ECB parameters, Monte Carlo) are in [docs/theory.md](docs/theory.md).
 
 ## Project structure
 
 ```
-├── config.py                 # all the parameters (Vasicek V_, Hull-White HW_)
-├── main.py                   # runs every figure
-├── pytest.ini
+├── config.py                 # all the parameters (Vasicek V_, Hull-White HW_, estimation MLE_)
+├── main.py                   # runs the parts selected by the RUN_ flags of config.py
 ├── data/
-│   ├── ecb/                  # daily Svensson parameters of the ECB AAA curve (one file per parameter)
+│   ├── ecb/                  # daily Svensson parameters of the ECB AAA curve
 │   └── ois_parameters_all.csv   # NSS parameters from the NSS project (not versioned)
-├── results/
-│   ├── vasicek/
-│   └── hull_white/           # figures suffixed by the source (_ecb, _ois not versioned)
+├── docs/
+│   └── theory.md             # derivations and details of the simulation part
+├── results/                  # figures: vasicek/, hull_white/, estimation/
 ├── src/
-│   ├── curves/
-│   │   ├── nss_curve.py      # NSS forward, its derivative, zero-coupon rate
-│   │   └── load_parameters.py   # loading of the ECB and OIS parameters
-│   ├── utils/
-│   │   ├── monte_carlo.py    # Monte Carlo zero-coupon prices and rates (any model)
-│   │   └── plots.py          # short rate paths
-│   ├── vasicek/
-│   │   ├── vasicek.py        # simulation and closed forms
-│   │   ├── sensitivity.py    # figures
-│   │   ├── moments.py
-│   │   ├── zero_coupon.py
-│   │   └── run_vasicek.py
-│   └── hull_white/
-│       ├── hull_white.py     # theta(t) and simulation
-│       ├── zero_coupon.py    # figures
-│       └── run_hull_white.py
-└── tests/
-    ├── conftest.py           # ECB and OIS parameters shared by the tests
-    ├── test_load_parameters.py
-    ├── test_nss_curve.py
-    ├── test_monte_carlo.py
-    └── test_hull_white.py
+│   ├── curves/               # NSS formulas, loading of the parameters, history of yields
+│   ├── utils/                # Monte Carlo pricer, figures
+│   ├── vasicek/              # simulation, closed forms and figures
+│   ├── hull_white/           # theta(t), simulation and figures
+│   └── estimation/
+│       ├── estimation.py     # likelihood, inferred history, optimisation, confidence intervals
+│       ├── estimation_plots.py
+│       ├── validation.py     # estimation on simulated histories
+│       ├── diagnostics.py    # conditioning of the error covariance
+│       └── run_*.py          # one runner per part
+└── tests/                    # pytest
 ```
 
-Each model folder separates the computation (`vasicek.py`, `hull_white.py`) from the figures; what both models share is in `utils/`, and the curve formulas are separated from the loading of the data.
+Each folder separates the computation from the figures; what the models share is in `utils/`.
 
 ## Usage
 
-Requirements: Python 3.10+, numpy, pandas, matplotlib, and pytest for the tests.
+Requirements: Python 3.10+, numpy, pandas, scipy, matplotlib, and pytest for the tests.
 
 ```bash
-python main.py   # all the figures, saved in results/
-pytest           # 29 tests
+python main.py   # the parts selected in config.py, figures saved in results/
+pytest           # 55 tests
 ```
 
-The repository runs as is on the ECB curve (`HW_SOURCE = "ecb"`, the default). To use the €STR OIS curve, copy the parameters file produced by the NSS project (`results/ois/ois_parameters_all.csv`) into `data/` and set `HW_SOURCE = "ois"` in `config.py`. Without this file, the 3 tests of the OIS loader are skipped and the other 26 run.
+`main.py` runs the parts switched on by `RUN_VASICEK`, `RUN_HULL_WHITE`, `RUN_ESTIMATION`, `RUN_VALIDATION` and `RUN_DIAGNOSTICS` in `config.py`. The Hull-White figures take about one minute and the validation about one to two minutes; the other parts a few seconds each. `SHOW_FIGURES` chooses whether the figures are displayed or only saved. With the estimation, the validation and the diagnostics switched on (the default), the output is:
 
-The tests check the loading of both sources (ECB history, rejection of a weekend date), the NSS formulas against finite differences and numerical integration, the Monte Carlo pricer on a constant short rate (exact result), the σ = 0 case and the first-order convergence of the Euler scheme, the fit of the initial curve for several (a, σ), and the input checks. The model tests run on the ECB curve.
+```
+=== Maximum likelihood estimation of Hull-White ===
+ECB AAA curves from 2024-12-09 to 2026-12-09 (510 days), tenors 0.25, 1, 2, 5, 10, 15 years
+
+Parameter     Estimate   Std error   95% joint interval
+a               0.1401      0.0168   [0.0931, 0.1871]
+vol             0.463%      0.015%   [0.422%, 0.503%]
+risk_price      0.0418      0.7036   [-1.9252, 2.0088]
+Log-likelihood: 27285.7
+Figures saved in results/estimation/
+
+=== Validation on 20 simulated histories (about 1-2 min) ===
+Yields simulated from the model with the true parameters of config.py, then estimated like the market data
+
+Parameter     True value        Mean         Std
+a                 0.1000      0.1019      0.0055
+vol               0.500%      0.500%      0.011%
+risk_price        0.3000      0.2524      0.5670
+Figure saved in results/estimation/
+
+=== Conditioning of the error covariance ===
+At the estimates obtained with 6 tenors. A large condition number means a nearly singular covariance
+
+Tenors    Condition number    Smallest direction
+6                  9.7e+02            1.5e-01 bp
+11                 6.9e+11            7.0e-06 bp
+```
+
+The repository runs as is on the ECB curve. To use the €STR OIS curve, copy the parameters file produced by the NSS project (`results/ois/ois_parameters_all.csv`) into `data/` and set `HW_SOURCE = "ois"` in `config.py`. Without this file, the 3 tests of the OIS loader are skipped.
+
+The tests check the formulas against closed forms, finite differences or numerical integration, the Monte Carlo pricer and the Euler scheme, the building blocks of the likelihood, the recovery of known parameters on simulated data, the Hessian and the confidence intervals, and the diagnostics on errors with a known covariance.
 
 ## References
 
