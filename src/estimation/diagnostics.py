@@ -23,3 +23,17 @@ def compute_error_diagnostics(estimates: np.ndarray, market_yields: pd.DataFrame
 
     error_diagnostics = compute_covariance_diagnostics(errors=errors)
     return error_diagnostics
+
+
+def compare_errors_to_daily_changes(errors: pd.DataFrame, market_yields: pd.DataFrame) -> pd.DataFrame:
+    """Standard deviation of the errors and of the daily changes of the yields by tenor, and their ratio."""
+
+    daily_changes = market_yields.diff().dropna()
+    daily_changes = daily_changes[market_yields.columns[:-1]]
+
+    error_std = errors.std()
+    change_std = daily_changes.std()
+
+    ratio = error_std / change_std
+
+    return pd.DataFrame({"error_std": error_std, "change_std": change_std, "ratio": ratio})

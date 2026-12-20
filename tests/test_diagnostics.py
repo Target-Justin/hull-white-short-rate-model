@@ -1,10 +1,12 @@
 import numpy as np
+import pandas as pd
 import pytest
 
 from config import HW_ECB_DIR, HW_ECB_FILES, MLE_START, MLE_END, MLE_DT
 from src.curves.load_parameters import load_ecb_history
 from src.curves.market_yields import compute_market_yields
-from src.estimation.diagnostics import compute_covariance_diagnostics, compute_error_diagnostics
+from src.estimation.estimation import infer_history
+from src.estimation.diagnostics import compute_covariance_diagnostics, compute_error_diagnostics, compare_errors_to_daily_changes
 
 
 ESTIMATES = np.array([0.1401, 0.00463, 0.0418])
@@ -65,3 +67,54 @@ def test_more_tenors_worsen_conditioning():
 
     assert condition_6 < 1e4
     assert condition_11 > 1e10
+
+
+@pytest.fixture
+def toy_yields():
+    """Random walk of 6 yields over 101 days, with daily changes of 1 to 6 bp depending on the tenor."""
+
+    rng = np.random.default_rng(0)
+    dates = pd.bdate_range("2025-01-01", periods=101)
+    changes = rng.normal(0, 1e-4, size=(100, 6)) * np.arange(1, 7)
+    yields = 0.02 + np.vstack([np.zeros((1, 6)), np.cumsum(changes, axis=0)])
+    return pd.DataFrame(yields, index=dates, columns=TENORS)
+
+
+def test_ratio_is_one_when_errors_are_the_daily_changes(toy_yields):
+    """If the model only predicted 'tomorrow = today', its errors would be the daily changes: ratio 1."""
+
+    errors = toy_yields.diff().dropna().iloc[:, :-1]
+
+    ratio = compare_errors_to_daily_changes(errors=errors, market_yields=toy_yields)
+
+    assert list(ratio.index) == list(TENORS[:-1])
+    assert np.allclose(ratio["ratio"], 1.0)
+    assert np.allclose(ratio["error_std"], ratio["change_std"])
+
+
+def test_ratio_scales_with_the_errors(toy_yields):
+    """Halving the errors halves the ratio, and leaves the daily changes unchanged."""
+
+    errors = toy_yields.diff().dropna().iloc[:, :-1]
+
+    ratio = compare_errors_to_daily_changes(errors=errors, market_yields=toy_yields)
+    half_ratio = compare_errors_to_daily_changes(errors=0.5 * errors, market_yields=toy_yields)
+
+    assert np.allclose(half_ratio["ratio"], 0.5 * ratio["ratio"])
+    assert np.allclose(half_ratio["change_std"], ratio["change_std"])
+
+
+def test_ratio_below_one_on_ecb_curves():
+    """On the ECB curves, Hull-White explains part of the daily moves: its errors are smaller than the daily changes."""
+
+    ecb_history = load_ecb_history(ecb_dir=HW_ECB_DIR, ecb_files=HW_ECB_FILES)
+    market_yields, curve_parameters = compute_market_yields(curve_history=ecb_history, tenors=TENORS,
+                                                            start=MLE_START, end=MLE_END)
+    _, errors = infer_history(estimates=ESTIMATES, market_yields=market_yields, curve_parameters=curve_parameters,
+                              tenors=TENORS, dt=MLE_DT)
+
+    ratio = compare_errors_to_daily_changes(errors=errors, market_yields=market_yields)
+
+    assert errors.index.equals(market_yields.diff().dropna().index)
+    assert (ratio["ratio"] > 0).all()
+    assert (ratio["ratio"] < 1).all()

@@ -13,7 +13,7 @@ It is the third step of a fixed income project, after the **bootstrap** of zero-
 - **a and σ are well identified, λ is not.** On 510 daily ECB AAA curves (December 2024 to December 2026): a = 0.140 [0.093, 0.187], σ = 0.463% [0.422%, 0.503%], λ = 0.04 [−1.93, 2.01] (95% joint intervals).
 - **The estimator recovers known parameters.** On 20 histories simulated with a = 0.1, σ = 0.5%, λ = 0.3, the mean of the estimates is 0.102, 0.500% and 0.25. λ has a dispersion of 0.57, of the same order as its standard error on the market data: it is poorly identified even on data that follow the model exactly.
 - **6 tenors, not 11.** The ECB curves have six parameters: with 11 tenors, the covariance of the errors has a condition number of 6.9·10¹¹ and the optimiser never converges; with 6 tenors, 9.7·10².
-- **The model leaves 1.2 to 3.1 bp unexplained** each day depending on the tenor: the postcalibration errors.
+- **The model explains part of the daily moves, mostly between 1 and 5 years.** The postcalibration errors have a standard deviation of 42% to 69% of that of the daily changes of the yields between 1 and 5 years, 83% at 10 years, and 97% at 3 months.
 - **Hull-White fits the initial curve within the Monte Carlo noise**, once a first order discretisation bias of about 1.2 bp is removed.
 
 ![Log-likelihood profiles](results/estimation/likelihood_profile.png)
@@ -113,6 +113,18 @@ Before reading the estimates on market data, the estimator is checked on data wh
 ![Hull-White postcalibration errors](results/estimation/errors.png)
 
 The errors, the part of today's curve that the model does not explain from yesterday's, have a standard deviation of **1.2 to 3.1 bp** depending on the tenor: about 2.5 bp at 3 months, 1.2 bp at 1 year, 2.1 bp at 2 years, 2.8 bp at 5 years and 3.1 bp at 10 years. They stay within about ±10 bp, except in early March 2025, when they reach about 20 bp at 5 and 10 years.
+
+Compared with the daily changes of the yields, the error of a model that would predict "tomorrow = today", `run_diagnostics` gives:
+
+| Tenor | Error std | Daily change std | Ratio |
+|---|---|---|---|
+| 3 months | 2.50 bp | 2.58 bp | 0.97 |
+| 1 year | 1.25 bp | 3.00 bp | 0.42 |
+| 2 years | 2.08 bp | 3.87 bp | 0.54 |
+| 5 years | 2.76 bp | 4.00 bp | 0.69 |
+| 10 years | 3.06 bp | 3.68 bp | 0.83 |
+
+The model explains most between 1 and 5 years, and almost nothing at 3 months.
 
 ![Inferred short rate](results/estimation/short_rate.png)
 
@@ -222,6 +234,16 @@ At the estimates obtained with 6 tenors. A large condition number means a nearly
 Tenors    Condition number    Smallest direction
 6                  9.7e+02            1.5e-01 bp
 11                 6.9e+11            7.0e-06 bp
+
+=== Errors vs daily changes of the yields ===
+A ratio below 1 means the model explains part of the daily moves, compared with 'tomorrow = today'
+
+Tenor      Error std    Daily change std     Ratio
+0.25         2.50 bp             2.58 bp      0.97
+1            1.25 bp             3.00 bp      0.42
+2            2.08 bp             3.87 bp      0.54
+5            2.76 bp             4.00 bp      0.69
+10           3.06 bp             3.68 bp      0.83
 ```
 
 The repository runs as is on the ECB curve. To use the €STR OIS curve, copy the parameters file produced by the NSS project (`results/ois/ois_parameters_all.csv`) into `data/` and set `HW_SOURCE = "ois"` in `config.py`. Without this file, the 3 tests of the OIS loader are skipped.
